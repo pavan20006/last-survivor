@@ -734,7 +734,7 @@
     state = "guide";
     modal(
       "HOW TO PLAY",
-      "V or ⇄ switches views. Move with WASD, arrows or a left-side drag. In TPP, turn with Q/E or drag on the right. Release to resume tracking. Your rifle fires automatically. Red radar dots are threats, green dots are medkits. Space triggers Shockwave. Esc pauses.",
+      "V or ⇄ switches views. Move with WASD, arrows or a left-side drag. In TPP, turn with Q/E or drag on the right. Release to resume tracking. Your rifle fires automatically. Red radar dots are threats, green dots are medkits. Space triggers Shockwave. Clear every fifth wave to choose an upgrade. Esc pauses.",
       [
         ["START GAME", begin],
         ["BACK", menu],
@@ -801,26 +801,26 @@
     p = { x: w / 2, y: h / 2, hp: 100 };
     wave = kills = hit = 0;
     damage = count = 1;
-    rate = 0.39;
+    rate = 0.27;
     next();
   }
+  const bossInterval = 5;
   function next() {
     wave++;
-    yaw = 0;
-    manual = 0;
+    if (wave === 1) yaw = manual = 0;
     lock = shotTarget = null;
     stains = [];
     elapsed = cooldown = ring = 0;
     loot = [];
     boss = null;
 
-    left = 9 + wave * 4;
+    left = 10 + wave * 2;
     z = [];
     shots = [];
     sparks = [];
     hit = timer = delay = 0;
-    if (wave % 3 === 0) {
-      let hp = wave * 8;
+    if (wave % bossInterval === 0) {
+      let hp = 10 + wave * 2;
       boss = {
         x: w / 2,
         y: Math.max(28, h / 2 - 160),
@@ -832,6 +832,10 @@
         wind: 0,
         rush: 0,
       };
+      if (dist(p, boss) < 105) {
+        boss.x = p.x < w / 2 ? w - 20 : 20;
+        boss.y = p.y < h / 2 ? h - 20 : 20;
+      }
       z.push(boss);
     }
     p.hp = Math.min(100, p.hp + 10);
@@ -944,7 +948,7 @@
     delay -= dt;
     hit -= dt;
     if (left && timer <= 0) {
-      let size = Math.min(left, 4 + Math.floor(wave / 6));
+      let size = Math.min(left, 3 + Math.floor(wave / 5));
       for (let i = 0; i < size; i++) {
         let x, y;
         do {
@@ -959,9 +963,9 @@
           x = p.x + Math.sin(angle) * range;
           y = p.y - Math.cos(angle) * range;
         }
-        let strong = wave >= 2 && R() < 0.19,
+        let strong = wave >= 2 && R() < 0.13,
           fast = !strong && left % 4 === 0;
-        let hp = Math.ceil(wave / (fast ? 4 : 2)) * (strong ? 3 : 1);
+        let hp = Math.ceil(wave / (fast ? 10 : bossInterval)) * (strong ? 3 : 1);
         z.push({
           x,
           y,
@@ -975,7 +979,7 @@
         });
         left--;
       }
-      timer = Math.max(0.43, 1.1 - wave * 0.055);
+      timer = Math.max(0.43, 1.14 - wave * 0.03);
     }
     z.sort((a, b) => dist(a, p) - dist(b, p));
     if (tpp) track(dt);
@@ -1066,6 +1070,8 @@
         ["TRY AGAIN", begin],
         ["MAIN MENU", menu],
       ]);
+    } else if (!left && !z.length && wave % bossInterval !== 0) {
+      next();
     } else if (!left && !z.length) {
       state = "upgrade";
       modal(
@@ -1544,11 +1550,21 @@
       sparks = sparks.filter((s) => s.life > 0);
     }
     weather(elapsed * 1000, false);
-    if (elapsed < 1.2) {
-      g.fillStyle = "#ffdfb3";
-      g.font = "16px A";
+    if (elapsed < 1.65) {
+      const label = (wave > 1 && (wave - 1) % bossInterval !== 0
+        ? "WAVE " + (wave - 1) + " CLEARED   /   " : "") +
+        (boss ? "BOSS WAVE " : "WAVE ") + wave;
+      g.save();
+      g.globalAlpha = Math.min(1, (1.65 - elapsed) / 0.4);
+      g.font = "bold 8px monospace";
       g.textAlign = "center";
-      g.fillText((boss ? "BOSS WAVE " : "WAVE ") + wave, w / 2, h * 0.245);
+      const width = g.measureText(label).width + 18;
+      const y = Math.max(60, h * 0.205);
+      g.fillStyle = "#080c0ec9";
+      g.fillRect((w - width) / 2, y - 10, width, 16);
+      g.fillStyle = boss ? "#ff9864" : "#ffdfb3";
+      g.fillText(label, w / 2, y + 1);
+      g.restore();
     }
     if (hit > 0.4) {
       let red = g.createRadialGradient(
