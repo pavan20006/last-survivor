@@ -493,6 +493,70 @@
       max-width: 31%;
     }
   }
+
+  #runBtn,
+  #magazine {
+    position: absolute;
+    left: 3%;
+    background: #0b1215db;
+    color: #fff4d7;
+    font: bold 12px monospace;
+    letter-spacing: 1px;
+    padding: 12px;
+    border: 1px solid #ffffff57;
+    touch-action: none;
+  }
+  #runBtn {
+    bottom: calc(6% + 75px);
+    border-radius: 24px;
+    min-height: 46px;
+  }
+  #runBtn[aria-pressed="true"] {
+    background: #8d411e;
+    border-color: #ffbd78;
+  }
+  #magazine {
+    bottom: 5%;
+    text-align: left;
+    min-width: 118px;
+    line-height: 1.6;
+  }
+  #magazine b {
+    font-size: 17px;
+    color: #ffbe78;
+  }
+  #hint {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 4%;
+    max-width: 48%;
+    text-align: center;
+  }
+  @media (any-pointer: coarse), (max-width: 730px) {
+    #hint {
+      display: none;
+    }
+    #magazine {
+      font-size: 10px;
+      min-width: 0;
+      padding: 7px;
+      max-width: 30%;
+    }
+    #magazine b {
+      font-size: 13px;
+    }
+    #runBtn {
+      bottom: calc(5% + 64px);
+      font-size: 11px;
+    }
+  }
+  @media (max-width: 370px) {
+    #fireBtn {
+      width: 60px;
+      height: 60px;
+      right: 106px;
+    }
+  }
 </style>
 <canvas id="c"></canvas>
 <div id="home">
@@ -520,6 +584,20 @@
   ><button id="sound" aria-label="Toggle sound" onclick="saveSound()"></button>
 </div>
 <button hidden id="pulse" onclick="blast()">SHOCKWAVE</button>
+<button
+  hidden
+  id="runBtn"
+  aria-pressed="false"
+  onclick="runToggle=!runToggle;syncRun()"
+>
+  ↑ SPRINT
+</button>
+<button
+  hidden
+  id="magazine"
+  aria-label="Reload rifle"
+  onclick="reloadRifle()"
+></button>
 <button id="fireBtn" hidden>FIRE</button>
 <div id="hint" hidden></div>
 <div hidden id="panel"></div>
@@ -652,34 +730,123 @@
     g.fillRect(x - r, y - r, r * 2, r * 2);
     g.restore();
   }
-  function gunSound() {
+  // Cache short synthesized samples so automatic fire does not allocate a new buffer per round.
+  const samples = new Map();
+  function playSample(kind, level = 1) {
     if (mute || !window.AudioContext) return;
     audio ??= new AudioContext();
-    const t = audio.currentTime,
-      buf = audio.createBuffer(
+    if (audio.state === "suspended") audio.resume();
+    if (!samples.has(kind)) {
+      const buf = audio.createBuffer(
         1,
-        Math.floor(audio.sampleRate * 0.34),
+        Math.floor(audio.sampleRate * 0.55),
         audio.sampleRate,
       );
-    let data = buf.getChannelData(0),
-      smooth = 0;
-    for (let i = 0; i < data.length; i++) {
-      let u = i / audio.sampleRate,
-        noise = R() * 2 - 1;
-      smooth = 0.88 * smooth + 0.12 * noise;
-      data[i] =
-        noise * 0.29 * Math.exp(-u * 105) +
-        smooth * 0.85 * Math.exp(-u * 13) +
-        Math.sin(590 * u + 6 * (1 - Math.exp(-u * 90))) *
-          0.25 *
-          Math.exp(-u * 28);
+      const data = buf.getChannelData(0);
+      let low = 0,
+        body = 0;
+      for (let i = 0; i < data.length; i++) {
+        const u = i / audio.sampleRate,
+          n = R() * 2 - 1;
+        low = 0.89 * low + 0.11 * n;
+        body = 0.977 * body + 0.023 * n;
+        const click = (at) =>
+          u < at
+            ? 0
+            : (0.32 * n + 0.28 * Math.sin(8700 * (u - at))) *
+              Math.exp(-105 * (u - at));
+        if (kind === "reload")
+          data[i] = click(0) + click(0.09) * 0.55 + click(0.35);
+        else if (kind === "step")
+          data[i] = (body * 3 + low * 0.25) * Math.exp(-23 * u);
+        else if (kind === "impact")
+          data[i] = (low + 0.25 * n) * Math.exp(-38 * u);
+        else if (kind === "tesla")
+          data[i] =
+            (0.23 * Math.sin(7000 * u - 10000 * u * u) + low) *
+            Math.exp(-17 * u);
+        else {
+          const heavy = kind === "rocket",
+            rapid = kind === "mini";
+          const crack = 0.46 * n * Math.exp(-u * (heavy ? 36 : 115));
+          const thump =
+            Math.sin((heavy ? 345 : 570) * u + 8 * (1 - Math.exp(-u * 85))) *
+            0.46 *
+            Math.exp(-u * (heavy ? 14 : 32));
+          const tail =
+            (body * 2.3 + low * 0.41) *
+            Math.exp(-u * (heavy ? 7 : rapid ? 26 : 12));
+          data[i] =
+            crack + thump + tail + click(0.058) * 0.25 + click(0.12) * 0.1;
+        }
+      }
+      samples.set(kind, buf);
     }
-    let src = audio.createBufferSource();
-    src.buffer = buf;
-    const volume = audio.createGain();
-    volume.gain.value = calm ? 0.18 : 0.65;
+    const src = audio.createBufferSource(),
+      volume = audio.createGain();
+    src.buffer = samples.get(kind);
+    src.playbackRate.value = 0.96 + R() * 0.08;
+    volume.gain.value = (calm ? 0.145 : 0.39) * level;
     src.connect(volume).connect(audio.destination);
-    src.start(t);
+    src.start();
+  }
+  function gunSound() {
+    playSample(
+      gun === arsenal[0]
+        ? "mini"
+        : gun === arsenal[1]
+          ? "rocket"
+          : gun === arsenal[2]
+            ? "tesla"
+            : "rifle",
+      gun === arsenal[0] ? 0.62 : 1,
+    );
+  }
+  let runToggle = false,
+    running = false,
+    pace = 1,
+    foot = 0,
+    rounds = 30,
+    reloadTime = 0,
+    kick = 0,
+    critical = 0,
+    spread = 0,
+    traceX = 0,
+    traceY = 0;
+  function syncRun() {
+    runBtn.setAttribute("aria-pressed", String(runToggle));
+    runBtn.textContent = runToggle ? "↑ SPRINT ON" : "↑ SPRINT";
+  }
+  function reloadRifle() {
+    if (state !== "play" || !tpp || gun || reloadTime > 0 || rounds === 30)
+      return;
+    reloadTime = 1.45;
+    queued = false;
+    playSample("reload", 0.86);
+  }
+  function updateRifle(dt) {
+    kick = Math.max(0, kick - dt * 0.052);
+    critical = Math.max(0, critical - dt);
+    if (reloadTime > 0) {
+      reloadTime = Math.max(0, reloadTime - dt);
+      if (!reloadTime) {
+        rounds = 30;
+        playSample("reload", 0.46);
+      }
+    }
+    if (!tpp) return;
+    if (!gun && !rounds) reloadRifle();
+    const status = running ? "SPRINT" : walking ? "WALK" : "STEADY";
+    const info = gun
+      ? gun.name + " " + Math.ceil(ammoTime) + "s"
+      : reloadTime
+        ? "RELOAD " + reloadTime.toFixed(1) + "s"
+        : "<b>" + String(rounds).padStart(2, "0") + "</b> / 30 · R";
+    let label = status + "<br>" + info;
+    if (magazine.dataset.label !== label) {
+      magazine.dataset.label = label;
+      magazine.innerHTML = label;
+    }
   }
   function battlefield(dt) {
     if (ready(street)) {
@@ -838,16 +1005,21 @@
   const coarse = matchMedia("(any-pointer:coarse)");
   function syncControls() {
     let active = state === "play" && tpp;
+    runBtn.hidden = state !== "play" || !coarse.matches;
+    magazine.hidden = !active;
     fireBtn.hidden = !active || !coarse.matches;
     hint.hidden = !active;
     if (active)
       hint.textContent = coarse.matches
         ? "LEFT: MOVE · RIGHT: LOOK · DRAG FIRE TO AIM"
         : document.pointerLockElement === c
-          ? "WASD MOVE · CLICK FIRE · P PAUSE"
-          : "WASD MOVE · CLICK TO AIM & FIRE · F FIRE";
+          ? "SHIFT SPRINT · R RELOAD · P PAUSE"
+          : "WASD MOVE · SHIFT SPRINT · CLICK FIRE";
   }
   function releaseControls() {
+    runToggle = running = false;
+    pace = 1;
+    syncRun();
     held = queued = false;
     fireTouch = look = drag = null;
     if (document.pointerLockElement === c) document.exitPointerLock();
@@ -868,7 +1040,7 @@
     marker = Math.max(0, marker - dt);
     triggerTime = Math.max(0, triggerTime - dt);
   }
-  function fireRay(angle) {
+  function fireRay(angle, offset = 0) {
     const shot = { gun, seen: new Set() };
     let remaining = chain + 1;
     for (let o of z) {
@@ -878,7 +1050,7 @@
         depth = dx * Math.sin(angle) - dy * Math.cos(angle);
       const side = dx * Math.cos(angle) + dy * Math.sin(angle);
       const size = o.boss ? 42 : o.strong ? 30 : 24;
-      const elevation = 22 - (depth + 16) * slope;
+      const elevation = 22 - (depth + 16) * (slope + offset);
       if (
         depth <= 0 ||
         Math.abs(side) > size * (o.boss ? 0.27 : 0.19) ||
@@ -887,7 +1059,10 @@
       )
         continue;
       shot.seen.add(o);
+      shot.head = elevation >= size * 0.81 && Math.abs(side) < size * 0.11;
+      if (shot.head) critical = 0.38;
       weaponHit(o, shot);
+      playSample("impact", 0.38);
       marker = 0.16;
       if (--remaining === 0) break;
     }
@@ -907,7 +1082,7 @@
 
   function menu() {
     releaseControls();
-    fireBtn.hidden = hint.hidden = true;
+    runBtn.hidden = magazine.hidden = fireBtn.hidden = hint.hidden = true;
     pulse.hidden = true;
     state = "home";
     panel.hidden = hud.hidden = pauseBtn.hidden = true;
@@ -918,7 +1093,7 @@
   menu();
   function modal(title, body, buttons) {
     releaseControls();
-    fireBtn.hidden = hint.hidden = true;
+    runBtn.hidden = magazine.hidden = fireBtn.hidden = hint.hidden = true;
     pulse.hidden = true;
     keys = {};
     look = drag = null;
@@ -936,7 +1111,7 @@
     state = "guide";
     modal(
       "HOW TO PLAY",
-      "WASD or left drag to walk. Click the field for mouse look. Hold left click or F to fire. Q/E turn, I/K aim up and down. On touch, swipe right-side to look or drag FIRE to aim and shoot. Space blasts nearby enemies. Esc releases the mouse. P pauses. V switches to overhead auto-fire.",
+      "WASD or left drag to walk. Hold Shift or tap Sprint to run. Sprinting widens your aim. R or tap ammo to reload. Click the field for mouse look. Hold left click or F to fire. Q/E turn, I/K aim up and down. On touch, swipe right-side to look or drag FIRE to aim and shoot. Space blasts nearby enemies. Esc releases the mouse. P pauses. V switches to overhead auto-fire.",
       [
         ["START GAME", begin],
         ["BACK", menu],
@@ -1056,7 +1231,7 @@
     });
   }
   function weaponHit(t, s) {
-    hurt(t, s.gun === arsenal[1] ? damage * 2 : damage);
+    hurt(t, damage * (s.gun === arsenal[1] ? 2 : 1) * (s.head ? 2 : 1));
     if (s.gun === arsenal[1]) {
       effects.push({ x: t.x, y: t.y, color: "#ff8731", ttl: 0.34 });
       tone(95);
@@ -1244,6 +1419,11 @@
         });
       return;
     }
+    rounds = 30;
+    reloadTime = foot = kick = critical = spread = 0;
+    pace = 1;
+    runToggle = running = false;
+    syncRun();
     chain = 0;
     gun = null;
     ammoTime = focus = combo = comboTime = peak = 0;
@@ -1329,6 +1509,7 @@
       (state === "play" || state === "home")
     )
       toggleView();
+    if (e.code === "KeyR" && !e.repeat) reloadRifle();
     if (e.code === "KeyF" && !e.repeat && state === "play" && tpp)
       queued = true;
     if (e.code == "Space" && state == "play") {
@@ -1417,12 +1598,14 @@
     let key = (a, b) => +(keys[a] || keys[b] || 0);
     let dx = drag ? drag.a : key("d", "arrowright") - key("a", "arrowleft"),
       dy = drag ? drag.b : key("s", "arrowdown") - key("w", "arrowup");
+    const wantsRun = !!(dx || dy) && !!(keys.shift || runToggle);
+    pace += ((wantsRun ? 1.72 : 1) - pace) * (1 - Math.exp(-dt * 14));
     let angle = tpp ? yaw : 0;
     move(
       p,
       dx * Math.cos(angle) - dy * Math.sin(angle),
       dx * Math.sin(angle) + dy * Math.cos(angle),
-      dt * (tpp ? 65 : 89),
+      dt * (tpp ? 65 : 89) * pace,
     );
 
     for (let k of ["x", "y"])
@@ -1430,6 +1613,16 @@
     let travel = D(p.x - oldX, p.y - oldY);
     step += travel * 0.25;
     walking = travel > 0.01;
+    running = walking && wantsRun;
+    if (walking) {
+      foot += travel;
+      if (foot >= 24) {
+        foot %= 24;
+        playSample("step", running ? 0.72 : 0.4);
+      }
+    }
+    spread = running ? 0.047 : walking ? 0.012 : 0.001;
+    updateRifle(dt);
     elapsed += dt;
     cooldown = Math.max(0, cooldown - dt);
     ring -= dt;
@@ -1496,14 +1689,30 @@
     z.sort((a, b) => dist(a, p) - dist(b, p));
     if (tpp) track(dt);
     const targets = z;
-    if (tpp && delay <= 0 && (held || queued || keys.f || fireTouch)) {
+    if (
+      tpp &&
+      delay <= 0 &&
+      (gun || (!reloadTime && rounds > 0)) &&
+      (held || queued || keys.f || fireTouch)
+    ) {
       queued = false;
       triggerTime = 0.09;
+      if (!gun) rounds--;
+      traceX = (R() - R()) * spread;
+      traceY = (R() - R()) * spread - kick;
+      kick = Math.min(
+        0.038,
+        kick +
+          (gun === arsenal[1] ? 0.038 : gun === arsenal[0] ? 0.028 : 0.016),
+      );
       interval = delay = rate * (gun?.pace || 1);
       gunSound();
       for (let i = 0; i < count; i++)
         fireRay(
-          yaw + (i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 0.075),
+          yaw +
+            traceX +
+            (i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 0.075),
+          traceY,
         );
     }
     if (!tpp && targets.length && delay <= 0) {
@@ -1862,24 +2071,70 @@
     }
     const heroH = Math.min(h * 0.62, w * 0.87),
       heroW = (heroH * survivor.width) / survivor.height;
-    let recoil = calm ? 0 : Math.max(0, 1 - (interval - delay) / 0.1);
-    let hx = w * 0.48 - heroW * 0.82,
-      hy = h - heroH * 0.95 + bob * 1.8 - recoil * 1.4;
+    let recoil = calm ? 0 : Math.max(0, 1 - (interval - delay) / 0.14);
+    const stride =
+      calm || !walking ? 0 : Math.sin(step * 0.53) * (running ? 1.7 : 0.65);
+    let hx = w * 0.48 - heroW * 0.82 + stride - recoil * 2,
+      hy =
+        h -
+        heroH * 0.95 +
+        bob * 1.8 -
+        recoil * 2.5 +
+        Math.abs(stride) +
+        (calm
+          ? 0
+          : reloadTime
+            ? heroH * 0.12 * Math.sin((reloadTime / 1.45) * Math.PI)
+            : 0);
     g.drawImage(survivor, hx, hy, heroW, heroH);
     let muzzle = { x: hx + heroW * 0.886, y: hy + heroH * 0.46 };
     if (triggerTime > 0 && !calm) {
-      line(muzzle, { x: w / 2, y: h * 0.48 }, "#ffca7380", 0.48);
+      line(
+        muzzle,
+        { x: w / 2 + traceX * focal, y: h * 0.48 + traceY * focal },
+        "#ffca7380",
+        0.48,
+      );
       light(muzzle.x, muzzle.y, heroH * 0.16 * recoil, "#ff8b2a65");
     }
     const x = w / 2,
       y = h * 0.48;
+    const gap = 3 + spread * 85 + kick * 50;
+    if (marker > 0) {
+      for (let a of [-1, 1])
+        for (let b of [-1, 1])
+          line(
+            { x: x + 3 * a, y: y + 3 * b },
+            { x: x + 6 * a, y: y + 6 * b },
+            critical ? "#ff9c56" : "#e8e0d0",
+            0.85,
+          );
+    }
+    if (critical > 0) {
+      g.save();
+      g.textAlign = "center";
+      g.font = "bold 8px monospace";
+      g.fillStyle = "#ffbe7e";
+      g.fillText("HEADSHOT", x, y - 18);
+      g.restore();
+    }
     for (let sign of [-1, 1]) {
       for (let [width, color] of [
         [2, "#070909bf"],
         [0.9, marker > 0 ? "#ff9860" : "#f3efe3"],
       ]) {
-        line({ x: x + sign * 3, y }, { x: x + sign * 8, y }, color, width);
-        line({ x, y: y + sign * 3 }, { x, y: y + sign * 8 }, color, width);
+        line(
+          { x: x + sign * gap, y },
+          { x: x + sign * (gap + 5), y },
+          color,
+          width,
+        );
+        line(
+          { x, y: y + sign * gap },
+          { x, y: y + sign * (gap + 5) },
+          color,
+          width,
+        );
       }
     }
     disk(x, y, 0.7, "#fff");

@@ -29,3 +29,9 @@ Each wave offers two crates. Run up to one to claim its weapon for nine seconds.
 - Tesla shots arc to as many as three additional targets.
 
 Starting on wave two, Spitters target your position. Leave the lime circle within 1.25 seconds to dodge the acid. Build a streak of eight kills with no more than 1.45 seconds between kills to slow enemy movement for 2.5 seconds.
+
+## Movement and rifle handling
+
+Hold Shift while moving to sprint, or tap Sprint on a touchscreen to toggle running. Sprinting increases speed up to 1.72×. You can shoot while moving. Stop or walk for tighter shots.
+
+In third-person mode the rifle holds 30 rounds. Press R or tap the ammo display to reload early. Empty magazines reload automatically in 1.45 seconds. Temporary crate weapons use their own timer. Headshots double direct damage. Continuous fire climbs slightly, and short bursts let the weapon settle. Reduced Motion keeps the camera steady.
