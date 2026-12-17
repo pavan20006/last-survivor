@@ -213,19 +213,180 @@
       line-height: 1.3;
     }
   }
+  body {
+    color: #eeeae0;
+    background: #060a0c;
+    font-family: Arial, sans-serif;
+  }
+  canvas {
+    image-rendering: auto;
+  }
+  #home {
+    left: 8%;
+    top: 49%;
+  }
+  #home > div {
+    display: flex;
+    align-items: center;
+    font: 700 clamp(10px, 1vw, 15px) Arial;
+    letter-spacing: 0.33em;
+    color: #d2d0c7;
+  }
+  #home > div:before {
+    content: "";
+    width: 43px;
+    height: 2px;
+    background: #d25b35;
+    margin-right: 15px;
+  }
+  h1,
+  h2 {
+    transform: none;
+    text-shadow: none;
+    letter-spacing: 0.005em;
+    line-height: 1.04;
+  }
+  h1 {
+    font-size: min(15vh, 11.7vw);
+    margin: 3vh 0 5vh;
+    filter: drop-shadow(1px 5px 12px #0007);
+  }
+  h1,
+  h1 span {
+    background:
+      linear-gradient(#f3eee2d9, #c1bdb1ab),
+      url(road.webp) center/cover;
+    background-clip: text;
+    color: transparent;
+  }
+  h1 span {
+    background-image: linear-gradient(#e15a32e0, #a32a17bc), url(road.webp);
+  }
+  button,
+  #help,
+  #pulse {
+    font: 800 14px Arial;
+    letter-spacing: 0.19em;
+    box-shadow: none;
+    background: #bd4225;
+    color: #fff;
+    padding: 20px 28px;
+    border: 1px solid #ff91634a;
+    transition: 0.18s;
+  }
+  button:hover,
+  #pulse:hover:enabled {
+    background: #e35c31;
+  }
+  #start {
+    align-items: center;
+    width: min(310px, 76vw);
+    border-left: 3px solid #ffab75;
+  }
+  #start b {
+    font: 23px/14px Arial;
+  }
+  #help {
+    font-size: 12px;
+    border: 1px solid #ffffff4d;
+    background: #080d0f88;
+    width: min(310px, 76vw);
+    margin-top: 12px;
+    padding: 16px;
+    color: #e1ded7;
+  }
+  #help:hover,
+  #tools button:hover {
+    background: #ffffff22;
+    color: white;
+  }
+  footer {
+    left: 8%;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: #bcbfba;
+  }
+  #tools button,
+  #hud,
+  #pulse {
+    background: #080c0ee0;
+    color: #f2e8d6;
+    border-color: #e1dacc5c;
+  }
+  #hud {
+    border-color: #d95835;
+    font: 700 clamp(10px, 1vw, 15px) / 1.8 monospace;
+  }
+  #hud b {
+    background: #cf482a;
+  }
+  span {
+    color: #e97048;
+  }
+  #panel {
+    background: radial-gradient(#091114cf, #020507fa);
+    backdrop-filter: blur(5px);
+  }
+  #panel button {
+    font: 700 clamp(11px, 1.7vh, 15px) Arial;
+    background: #141919de;
+    border: 1px solid #ffffff4a;
+    padding: clamp(10px, 2vh, 20px);
+  }
+  #panel button:hover,
+  #panel button:focus-visible {
+    background: #b63d20;
+  }
+  #panel p {
+    font-weight: 400;
+    color: #bcbfb8;
+  }
+  #pulse {
+    border-left: 3px solid #e96e40;
+    padding: 16px;
+    font-size: 12px;
+  }
+  @media (max-aspect-ratio: 4/5) {
+    #home {
+      top: auto;
+      bottom: 11%;
+      transform: none;
+    }
+    h1 {
+      font-size: min(18vw, 12vh);
+      margin: 2vh 0 3vh;
+    }
+    #tools {
+      top: 3%;
+    }
+  }
+  @media (max-height: 510px) {
+    #start,
+    #help {
+      padding: 11px;
+    }
+    #panel {
+      gap: 9px;
+    }
+    #panel button {
+      padding: 8px;
+    }
+  }
 </style>
 <canvas id="c"></canvas>
 <div id="home">
-  <div><span>///</span> ENDLESS SURVIVAL</div>
+  <div>ENDLESS SURVIVAL</div>
   <h1>LAST<br /><span>SURVIVOR</span></h1>
-  <button id="start" onclick="begin()">START GAME <b>▶</b></button
-  ><button id="help" onclick="guide()">[ ? ] HOW TO PLAY</button>
+  <button id="start" onclick="begin()">START GAME <b>→</b></button
+  ><button id="help" onclick="guide()">HOW TO PLAY</button>
 </div>
 <footer id="record"></footer>
 <div id="hud" hidden></div>
 <div id="tools">
   <button hidden id="pauseBtn" onclick="pauseGame()" aria-label="Pause">
-    Ⅱ</button
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+      <path d="M4 2h3v14H4zM11 2h3v14h-3z" />
+    </svg></button
   ><button
     id="sound"
     aria-label="Toggle sound"
@@ -236,8 +397,6 @@
 <div hidden id="panel"></div>
 <script>
   const g = c.getContext("2d"),
-    bg = document.createElement("canvas"),
-    b = bg.getContext("2d"),
     R = Math.random,
     D = Math.hypot;
   let w,
@@ -277,7 +436,7 @@
     let o = audio.createOscillator(),
       v = audio.createGain(),
       t = audio.currentTime;
-    o.type = "square";
+    o.type = "sine";
     o.frequency.value = f;
     o.frequency.exponentialRampToValueAtTime(f * 0.25, t + 0.11);
     v.gain.value = 0.035;
@@ -290,123 +449,169 @@
     ctx.fillStyle = col;
     ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(a), Math.ceil(d));
   }
-  function scene() {
-    let W = (bg.width = 480),
-      H = (bg.height = 270),
-      F = (...a) => box(b, ...a),
-      seed = 71,
-      r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    let sky = b.createLinearGradient(0, 0, 0, 210);
-    ["#291933", "#a7354b", "#ff6139", "#ffb451"].forEach((v, i) =>
-      sky.addColorStop(i / 3, v),
-    );
-    F(0, 0, W, H, sky);
-    for (let y = -51; y <= 51; y++) {
-      let a = Math.sqrt(2650 - y * y);
-      F(349 - a, 101 + y, a * 2, 1, "#ffdf89");
+  const art = (name) => {
+    const img = new Image();
+    img.src = name + ".webp";
+    return img;
+  };
+  const cover = art("cover"),
+    street = art("road"),
+    cast = art("cast");
+  const ready = (img) => img.complete && img.naturalWidth;
+  let aim = -Math.PI / 2,
+    stains = [],
+    step = 0,
+    walking = false;
+  function weather(time, menu) {
+    g.save();
+    g.strokeStyle = menu ? "#c5e4f127" : "#bcd4e220";
+    g.lineWidth = 0.28;
+    g.beginPath();
+    for (let i = 1; i <= 180; i++) {
+      let y = ((i * 97.123 + time * (0.18 + (i % 7) * 0.018)) % (h + 12)) - 12;
+      let x = (i * 161.26 - y * 0.23 + w) % w,
+        len = 3 + (i % 8);
+      g.moveTo(x, y);
+      g.lineTo(x - len * 0.23, y + len);
     }
-    for (let i = 0; i < 66; i++) {
-      let x = r() * 480,
-        y = r() * 126;
-      for (let j = 0; j < 10; j++)
-        F(x + r() * 48, y + r() * 6, 4 + r() * 40, 1 + r() * 3, "#67223a47");
-    }
-    for (let i = 0; i < 12; i++) {
-      let x = 260 + r() * 151,
-        y = 28 + r() * 65;
-      F(x, y, 2, 1, "#351831");
-      F(x + 2, y + 1, 2, 1, "#351831");
-      F(x + 4, y, 2, 1, "#351831");
-    }
-    ["#bc4341", "#762638", "#39192c"].forEach((col, k) => {
-      for (let x = 0; x < 480; ) {
-        let a = 8 + r() * 20,
-          y = 142 + k * 21 - r() * 44 - (Math.abs(x - 345) > 73 ? r() * 65 : 0);
-        F(x, y, a, 220, col);
-        F(x + 3, y - 4, 6, 5, col);
-        F(x + 5, y - 15, 1, 16, col);
-        for (let u = 2; u < a - 2; u += 4)
-          for (let v = 4; v < 70; v += 6)
-            if (r() < 0.27) F(x + u, y + v, 2, 3, "#ff925856");
-        x += a + 1;
-      }
-    });
-    let ink = "#110f1b";
-    for (let [x, y] of [
-      [436, 41],
-      [383, 112],
-      [358, 152],
-    ]) {
-      F(x, y, 4, 160, ink);
-      for (let j of [5, 14]) {
-        F(x - 12, y + j, 28, 2, ink);
-        for (let i of [-10, -5, 8, 13]) F(x + i, y + j - 3, 2, 4, ink);
+    g.stroke();
+    if (menu) {
+      for (let i = 1; i <= 55; i++) {
+        let y = h - ((i * 71.321 + time * (0.006 + (i % 6) * 0.002)) % h),
+          x = (i * 132.41 + y * 0.4 + 4 * Math.sin(time * 0.002 + i)) % w;
+        g.fillStyle =
+          "rgba(255,111,43," + (0.6 + 0.4 * Math.sin(time * 0.004 + i)) + ")";
+        g.fillRect(x, y, 0.35 + (i % 3) * 0.2, 0.6 + (i % 4) * 0.23);
       }
     }
-    for (let [x, y, a, d] of [
-      [292, -16, 436, 46],
-      [436, 46, 510, -25],
-      [383, 117, 436, 46],
-      [358, 157, 383, 117],
-    ])
-      for (let k of [0, 9, 15])
-        for (let i = x; i < a; i += 0.25) {
-          let t = (i - x) / (a - x);
-          F(i, y + k + t * (d - y) + t * (1 - t) * 145, 1, 1, ink);
-        }
-    for (let x = 0; x < 480; x++)
-      F(x, 208 + r() * 6 - 0.0018 * (x - 340) ** 2, 1, 270, ink);
-    function zombie(x, y, s, col) {
-      b.save();
-      b.translate(x, y);
-      b.scale(s, s);
-      for (let [i, j, l, m] of [
-        [-4, 1, 9, 10],
-        [-3, 0, 7, 12],
-        [-2, 10, 5, 5],
-        [-7, 14, 15, 18],
-        [-9, 16, 4, 9],
-        [7, 15, 4, 11],
-        [9, 24, 4, 9],
-        [-12, 23, 5, 6],
-        [-14, 19, 4, 7],
-        [-15, 16, 1, 6],
-        [-13, 15, 1, 6],
-        [-11, 16, 1, 5],
-        [-6, 30, 6, 29],
-        [2, 30, 5, 29],
-      ])
-        F(i, j, l, m, col);
-      F(-3, 5, 2, 1, "#ff5637");
-      F(1, 5, 2, 1, "#ff5637");
-      b.restore();
-    }
-    for (let i = 0; i < 40; i++)
-      zombie(245 + r() * 245, 175 + r() * 24, 0.5 + r() * 0.6, "#291424");
-    for (let a of [
-      [277, 169, 2],
-      [311, 186, 1.4],
-      [367, 181, 1.6],
-      [406, 154, 2.7],
-      [461, 127, 3.5],
-      [339, 160, 2.6],
-      [245, 146, 3.4],
-    ])
-      zombie(...a, "#0b0a12");
-    let fade = b.createLinearGradient(0, 0, 300, 0);
-    fade.addColorStop(0, "#0b0912fb");
-    fade.addColorStop(0.65, "#130d1ecc");
-    fade.addColorStop(1, "#130d1e00");
-    F(0, 0, 480, 270, fade);
-    for (let i = 0; i < 180; i++)
-      F(r() * 480, r() * 270, 1, r() * 2, "#ff632d88");
+    g.restore();
   }
-  scene();
+  function titleScene(t) {
+    if (!ready(cover)) {
+      g.fillStyle = "#0c1214";
+      g.fillRect(0, 0, w, h);
+      return;
+    }
+    let a = Math.max(w / cover.width, h / cover.height),
+      width = cover.width * a,
+      height = cover.height * a;
+    g.drawImage(
+      cover,
+      (w - width) * (w < h ? 0.83 : 0.58),
+      (h - height) * 0.2,
+      width,
+      height,
+    );
+    let shade =
+      w < h
+        ? g.createLinearGradient(0, 0, 0, h)
+        : g.createLinearGradient(0, 0, w, 0);
+    shade.addColorStop(0, w < h ? "#04090705" : "#040908bf");
+    shade.addColorStop(0.37, w < h ? "#05090950" : "#05090970");
+    shade.addColorStop(0.75, w < h ? "#050809d9" : "#03060400");
+    shade.addColorStop(1, w < h ? "#030708fc" : "#02050414");
+    g.fillStyle = shade;
+    g.fillRect(0, 0, w, h);
+    weather(t, true);
+  }
+  function light(x, y, r, col) {
+    let gradient = g.createRadialGradient(x, y, 0, x, y, r);
+    gradient.addColorStop(0, col);
+    gradient.addColorStop(1, "transparent");
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    g.fillStyle = gradient;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+    g.restore();
+  }
+  function gunSound() {
+    if (mute || !window.AudioContext) return;
+    audio ??= new AudioContext();
+    const t = audio.currentTime,
+      buf = audio.createBuffer(
+        1,
+        Math.floor(audio.sampleRate * 0.34),
+        audio.sampleRate,
+      );
+    let data = buf.getChannelData(0),
+      smooth = 0;
+    for (let i = 0; i < data.length; i++) {
+      let u = i / audio.sampleRate,
+        noise = R() * 2 - 1;
+      smooth = 0.88 * smooth + 0.12 * noise;
+      data[i] =
+        noise * 0.29 * Math.exp(-u * 105) +
+        smooth * 0.85 * Math.exp(-u * 13) +
+        Math.sin(590 * u + 6 * (1 - Math.exp(-u * 90))) *
+          0.25 *
+          Math.exp(-u * 28);
+    }
+    let src = audio.createBufferSource();
+    src.buffer = buf;
+    src.connect(audio.destination);
+    src.start(t);
+  }
+  function battlefield() {
+    if (ready(street)) {
+      if (w < h) {
+        g.save();
+        g.translate(w, 0);
+        g.rotate(Math.PI / 2);
+        g.drawImage(street, 0, 0, h, w);
+        g.restore();
+      } else g.drawImage(street, 0, 0, w, h);
+    } else {
+      g.fillStyle = "#282c2f";
+      g.fillRect(0, 0, w, h);
+    }
+    g.fillStyle = "#060c143d";
+    g.fillRect(0, 0, w, h);
+    let flare = 32 + Math.sin(elapsed * 19) * 3 + Math.sin(elapsed * 7) * 5;
+    light(
+      w < h ? w * 0.95 : w * 0.84,
+      w < h ? h * 0.84 : h * 0.04,
+      flare,
+      "#ff650048",
+    );
+    for (let mark of stains) {
+      g.fillStyle =
+        "rgba(75,6,2," + Math.max(0, 0.78 - (elapsed - mark.time) * 0.06) + ")";
+      g.beginPath();
+      g.ellipse(mark.x, mark.y, mark.size, mark.size * 0.55, mark.rot, 0, 7);
+      g.fill();
+    }
+    if (z.length) aim = Math.atan2(z[0].y - p.y, z[0].x - p.x);
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(aim);
+    g.globalCompositeOperation = "lighter";
+    let beam = g.createRadialGradient(5, 0, 0, 5, 0, 136);
+    beam.addColorStop(0, "#fff5d649");
+    beam.addColorStop(0.6, "#daeaff1a");
+    beam.addColorStop(1, "transparent");
+    g.fillStyle = beam;
+    g.beginPath();
+    g.moveTo(5, 0);
+    g.arc(5, 0, 136, -0.29, 0.29);
+    g.fill();
+    g.restore();
+    light(p.x, p.y, 32, "#bbd4ff22");
+  }
+
   function resize() {
     let scale = Math.min(innerWidth / 285, innerHeight / 265);
-    w = c.width = Math.round(innerWidth / scale);
-    h = c.height = Math.round(innerHeight / scale);
-    g.imageSmoothingEnabled = false;
+    w = Math.round(innerWidth / scale);
+    h = Math.round(innerHeight / scale);
+    const density = Math.min(
+      devicePixelRatio || 1,
+      2,
+      2048 / Math.max(innerWidth, innerHeight),
+    );
+    c.width = Math.round(innerWidth * density);
+    c.height = Math.round(innerHeight * density);
+    g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
+    g.imageSmoothingEnabled = true;
+
     if (p) {
       p.x = w / 2;
       p.y = h / 2;
@@ -424,7 +629,7 @@
     panel.hidden = hud.hidden = pauseBtn.hidden = true;
     home.hidden = record.hidden = false;
     record.innerHTML =
-      "<span>★</span> BEST WAVE  " + String(best).padStart(2, "0");
+      "PERSONAL BEST &nbsp; / &nbsp; WAVE  " + String(best).padStart(2, "0");
   }
   menu();
   function modal(title, body, buttons) {
@@ -451,7 +656,7 @@
       ],
     );
   }
-  let cooldown, ring, loot, elapsed, boss, ground, origin, chain;
+  let cooldown, ring, loot, elapsed, boss, origin, chain;
   function blast() {
     if (state != "play" || cooldown > 0) return;
     cooldown = 6;
@@ -472,6 +677,15 @@
       sparks.push({ x: t.x, y: t.y, a: R() * 6.28, life: R() * 0.4 });
     if (t.hp <= 0) {
       kills++;
+      for (let i = 0; i < 11; i++)
+        stains.push({
+          x: t.x + (R() - 0.5) * 17,
+          y: t.y + (R() - 0.5) * 15,
+          time: elapsed,
+          size: i ? R() * 2 : 6,
+          rot: R() * 3,
+        });
+      if (stains.length > 400) stains.splice(0, 11);
       if (kills % 9 == 0)
         loot.push({
           x: Math.max(15, Math.min(w - 15, t.x)),
@@ -480,6 +694,21 @@
     }
   }
   function begin() {
+    if (!ready(cast) || !ready(street)) {
+      modal("LOADING", "Preparing the battlefield…", [["BACK", menu]]);
+      state = "loading";
+      Promise.all([street.decode(), cast.decode()])
+        .then(() => {
+          if (state === "loading") begin();
+        })
+        .catch(() => {
+          if (state === "loading")
+            modal("LOAD FAILED", "Check your connection and reload the game.", [
+              ["RELOAD", () => location.reload()],
+            ]);
+        });
+      return;
+    }
     chain = 0;
     home.hidden = record.hidden = true;
     p = { x: w / 2, y: h / 2, hp: 100 };
@@ -490,10 +719,11 @@
   }
   function next() {
     wave++;
+    stains = [];
     elapsed = cooldown = ring = 0;
     loot = [];
     boss = null;
-    ground = null;
+
     left = 9 + wave * 4;
     z = [];
     shots = [];
@@ -569,6 +799,8 @@
     return D(a.x - b.x, a.y - b.y);
   }
   function tick(dt) {
+    let oldX = p.x,
+      oldY = p.y;
     let key = (a, b) => +(keys[a] || keys[b] || 0);
     move(
       p,
@@ -578,6 +810,9 @@
     );
     for (let k of ["x", "y"])
       p[k] = Math.max(10, Math.min((k == "x" ? w : h) - 10, p[k]));
+    let travel = D(p.x - oldX, p.y - oldY);
+    step += travel * 0.25;
+    walking = travel > 0.01;
     elapsed += dt;
     cooldown = Math.max(0, cooldown - dt);
     ring -= dt;
@@ -628,7 +863,7 @@
     z.sort((a, b) => dist(a, p) - dist(b, p));
     if (z.length && delay <= 0) {
       delay = rate;
-      tone(155);
+      gunSound();
       for (let i = 0; i < count; i++) {
         let t = z[i % z.length],
           a = Math.atan2(t.y - p.y, t.x - p.x) + (i >= z.length ? 0.12 * i : 0);
@@ -684,7 +919,7 @@
       }
     }
     let display =
-      "<span>♥ " +
+      "<span>HP " +
       Math.max(0, p.hp) +
       "</span> &nbsp; WAVE " +
       wave +
@@ -762,53 +997,7 @@
     hud.style.opacity = p.y < h * 0.28 && p.x < w * 0.4 ? ".32" : "1";
     pulse.style.opacity = p.y > h * 0.75 && p.x > w * 0.6 ? ".4" : "1";
     let f = (...a) => box(g, ...a);
-    if (!ground || ground.width !== w || ground.height !== h) {
-      ground = document.createElement("canvas");
-      ground.width = w;
-      ground.height = h;
-      let ctx = ground.getContext("2d"),
-        q = (...a) => box(ctx, ...a);
-      q(0, 0, w, h, "#292732");
-      for (let y = 0; y < h; y += 24)
-        for (let x = 0; x < w; x += 24) {
-          q(x, y, 23, 23, "#393641");
-          q(x + 1, y, 22, 1, "#45404b");
-        }
-      q(0, h / 2 - 65, w, 130, "#191b25");
-      q(0, h / 2 - 60, w, 120, "#30303b");
-      for (let x = 0; x < w; x += 30) q(x, h / 2 - 1, 16, 2, "#827053");
-      for (let side of [-1, 1]) {
-        let y = h / 2 + side * 56;
-        q(0, y, w, 1, "#82725d");
-        for (let x = 0; x < w; x += 12) q(x, y + side * 6, 9, 2, "#67616a");
-        for (let x = 0; x < w; x += 90) {
-          let yy = side < 0 ? 0 : h - 7;
-          q(x, yy, 86, 7, "#16151e");
-          for (let j = 0; j < 8; j++) q(x + 10 * j, yy + 2, 5, 3, "#ac7744");
-          q(x + 82, yy + 1, 3, 4, "#ff5233");
-        }
-      }
-      for (let i = 0; i < (w * h) / 60; i++)
-        q(R() * w, R() * h, R() * 3, 1, R() < 0.6 ? "#0a0e182e" : "#ffffff11");
-      for (let i = 0; i < 22; i++) {
-        let x = R() * w,
-          y = R() * h;
-        for (let j = 0; j < 12; j++)
-          q(x + R() * 14, y + R() * 8, R() * 6, R() * 3, "#58172777");
-      }
-      let shade = ctx.createRadialGradient(
-        w / 2,
-        h / 2,
-        20,
-        w / 2,
-        h / 2,
-        D(w, h) / 2,
-      );
-      shade.addColorStop(0, "#00000000");
-      shade.addColorStop(1, "#09081baa");
-      q(0, 0, w, h, shade);
-    }
-    g.drawImage(ground, 0, 0);
+    battlefield();
     if (boss && boss.hp > 0) {
       let t = boss;
       if (t.wind > 0) {
@@ -827,13 +1016,14 @@
       g.fillText("THE BREAKER", w / 2, h - 22);
     }
     for (let o of loot) {
-      f(o.x - 8, o.y - 7, 16, 14, "#13342d");
-      f(o.x - 7, o.y - 6, 14, 12, "#34ca83");
+      light(o.x, o.y, 18, "#5bea8d68");
+      f(o.x - 7, o.y - 6, 14, 12, "#13291d");
+      f(o.x - 6, o.y - 5, 12, 10, "#397555");
       f(o.x - 4, o.y - 1, 9, 3, "white");
       f(o.x - 1, o.y - 4, 3, 9, "white");
     }
     if (ring > 0) {
-      g.strokeStyle = "#74ffff";
+      g.strokeStyle = "#fff5d8aa";
       g.lineWidth = 2;
       g.beginPath();
       g.arc(origin.x, origin.y, 112 * (1 - ring / 0.35), 0, 7);
@@ -856,103 +1046,139 @@
       );
     }
     function actor(o, hero) {
+      const facing = hero
+        ? aim
+        : o.wind > 0 || o.rush > 0
+          ? Math.atan2(o.dy, o.dx)
+          : Math.atan2(p.y - o.y, p.x - o.x);
+      const walk = hero
+        ? walking
+          ? Math.sin(step)
+          : 0
+        : Math.sin(elapsed * o.s * 0.23 + o.max);
+      const size = hero ? 40 : o.boss ? 57 : o.strong ? 35 : o.fast ? 26 : 29;
+      const slot = hero ? 0 : o.strong || o.boss ? 3 : o.fast ? 2 : 1;
       g.save();
-      g.translate(Math.round(o.x), Math.round(o.y));
-      if (o.boss) g.scale(2.25, 2.25);
-      if (o.strong) g.scale(1.4, 1.4);
-      let skin = hero
-          ? "#ffbc80"
-          : o.boss
-            ? "#ff7555"
-            : o.fast
-              ? "#ffcd61"
-              : o.strong
-                ? "#b17183"
-                : "#99bd68",
-        shirt = hero
-          ? "#ff5733"
-          : o.boss
-            ? "#9e2736"
-            : o.fast
-              ? "#c45b25"
-              : "#526250",
-        black = "#14131c";
+      g.translate(o.x, o.y);
+      g.save();
+      g.scale(size / 32, size / 32);
+      g.fillStyle = "#0009";
+      g.beginPath();
+      g.ellipse(2, 4, 8, 9, 0, 0, 7);
+      g.fill();
       if (hero) {
-        g.strokeStyle = "#8dfff5";
-        g.lineWidth = 1;
+        g.strokeStyle = "#e7dcc3a6";
+        g.lineWidth = 0.6;
         g.beginPath();
-        g.ellipse(0, 6, 12, 6, 0, 0, 7);
+        g.arc(0, 0, 11, facing + 0.7, facing + 5.58);
         g.stroke();
       }
-      if (!hero)
-        g.translate(0, Math.round(Math.sin(elapsed * o.s * 0.28 + o.x * 0.1)));
-      f(-8, 6, 17, 4, "#17161d");
-      f(-5, 3, 4, 6, black);
-      f(2, 3, 4, 6, black);
-      f(-6, -3, 13, 9, shirt);
-      f(-8, 0, 3, 5, skin);
-      f(6, 0, 3, 5, skin);
-      f(-5, -9, 11, 10, black);
-      f(-4, -8, 9, 8, skin);
-      f(-4, -5, 9, 3, black);
-      for (let x of [-3, 2]) f(x, -5, 2, 2, hero ? "#9cffff" : "#ff462d");
-      if (o.boss) {
-        f(-6, -11, 13, 3, "#ffca57");
-        f(-6, -13, 2, 3, "#ffca57");
-        f(5, -13, 2, 3, "#ffca57");
+      g.restore();
+      g.rotate(facing + Math.PI / 2);
+      g.translate(walk * 0.58, Math.abs(walk) * 0.58);
+      g.rotate(walk * (hero ? 0.025 : 0.085));
+      if (ready(cast)) {
+        let unit = cast.width / 2;
+        g.shadowColor = hero ? "#ffd69299" : "#050506";
+        g.shadowBlur = hero ? 7 : 4;
+        g.shadowOffsetY = hero ? 0 : 3;
+        const render = () =>
+          g.drawImage(
+            cast,
+            (slot % 2) * unit,
+            Math.floor(slot / 2) * unit,
+            unit,
+            unit,
+            -size * (slot % 2 ? 0.47 : 0.52),
+            -size * (hero ? 0.55 : 0.51),
+            size,
+            size,
+          );
+        render();
+        g.shadowColor = "transparent";
+        g.shadowBlur = 0;
+        if (o.flash > 0 || o.wind > 0 || o.boss) {
+          g.globalCompositeOperation = "lighter";
+          g.globalAlpha = o.flash > 0 ? 0.88 : o.wind > 0 ? 0.4 : 0.18;
+          render();
+          g.globalAlpha = 1;
+          g.globalCompositeOperation = "source-over";
+        }
+      } else {
+        g.fillStyle = hero ? "#ccb491" : "#ab6651";
+        g.beginPath();
+        g.ellipse(0, 0, 7, 9, 0, 0, 7);
+        g.fill();
       }
-      if (o.flash > 0) f(-6, -8, 13, 15, "#ffffffaa");
-      if (!hero && !o.boss && o.hp < o.max) {
-        f(-7, -14, 14, 2, "#111");
-        f(-7, -14, (14 * o.hp) / o.max, 2, "#ff7852");
-      }
-      if (hero) {
-        f(-5, -10, 11, 4, "#ff6138");
-        f(-5, -10, 11, 1, "#ffd28b");
-        if (z.length) g.rotate(Math.atan2(z[0].y - p.y, z[0].x - p.x));
-        f(4, -1, 11, 4, black);
-        f(6, -1, 8, 1, "#bbb");
-        if (delay > rate - 0.055) f(15, -2, 5, 5, "#ffdb77");
+      if (hero && delay > rate - 0.065) {
+        light(1, -22, 30, "#ff8e2bc4");
+        g.fillStyle = "#fff5c9";
+        g.beginPath();
+        g.moveTo(-1, -21);
+        g.lineTo(-3, -26);
+        g.lineTo(0, -24);
+        g.lineTo(1, -32);
+        g.lineTo(2, -24);
+        g.lineTo(6, -27);
+        g.lineTo(2, -21);
+        g.fill();
       }
       g.restore();
+      if (!hero && !o.boss && o.hp < o.max) {
+        g.fillStyle = "#120808";
+        g.fillRect(o.x - 7, o.y - 17, 14, 1.5);
+        g.fillStyle = "#dc6339";
+        g.fillRect(o.x - 7, o.y - 17, (14 * o.hp) / o.max, 1.5);
+      }
     }
+
     z.forEach((t) => actor(t, false));
     actor(p, true);
     for (let s of shots) {
       g.save();
       g.translate(s.x, s.y);
       g.rotate(s.a);
-      f(-9, -1, 10, 2, "#ff9446");
-      f(-3, -1, 5, 2, "#fffbd6");
+      g.fillStyle = "#ffbf67ae";
+      g.fillRect(-13, -0.32, 14, 0.64);
+      g.fillStyle = "#ffedbe";
+      g.fillRect(-4, -0.5, 5, 1);
       g.restore();
     }
     for (let s of sparks) {
       move(s, Math.cos(s.a), Math.sin(s.a), dt * 42);
       s.life -= dt;
-      f(s.x, s.y, 2, 2, "#fc503c");
+      g.fillStyle = s.life > 0.31 ? "#ffcc84" : "#8a2019";
+      g.fillRect(s.x, s.y, 0.85, 0.85);
     }
     sparks = sparks.filter((s) => s.life > 0);
+    weather(elapsed * 1000, false);
     if (elapsed < 1.2) {
       g.fillStyle = "#ffdfb3";
       g.font = "16px A";
       g.textAlign = "center";
       g.fillText((boss ? "BOSS WAVE " : "WAVE ") + wave, w / 2, h / 2 - 36);
     }
-    if (hit > 0.55) f(0, 0, w, h, "#ff301c44");
+    if (hit > 0.4) {
+      let red = g.createRadialGradient(
+        w / 2,
+        h / 2,
+        0,
+        w / 2,
+        h / 2,
+        D(w, h) / 2,
+      );
+      red.addColorStop(0, "transparent");
+      red.addColorStop(1, "rgba(172,14,0," + (hit - 0.4) * 2 + ")");
+      g.fillStyle = red;
+      g.fillRect(0, 0, w, h);
+    }
   }
   let last = 0;
   function loop(t) {
     let dt = Math.min(0.033, (t - last) / 1000);
     last = t;
-    if (state == "home" || state == "guide") {
-      let a = Math.max(w / 480, h / 270);
-      g.drawImage(
-        bg,
-        (w - 480 * a) * 0.64,
-        (h - 270 * a) / 2,
-        480 * a,
-        270 * a,
-      );
+    if (state == "home" || state == "guide" || state == "loading") {
+      titleScene(t);
     } else if (state == "play") {
       tick(dt);
       draw(dt);
