@@ -2,7 +2,9 @@
 
 Survive endless zombie waves on a rain-soaked city street. [Play Last Survivor](https://pavan20006.github.io/last-survivor/). To play offline, download the repository, extract it and open index.html with all six WebP files in the same folder. No installation or build step is required.
 
-The default third-person view uses a perspective ground plane and 2D character artwork. Press V or tap the camera button to switch between TPP and the overhead view. Move with WASD, arrow keys, or drag on the left. Turn with Q/E or drag on the right in TPP. The camera resumes automatic tracking after a short pause. Watch the radar for enemies and medkits. Your rifle fires automatically. Dodge attacks and choose an upgrade after each boss wave. Press Escape to pause.
+Reduced motion is on by default. It starts with a fixed overhead view, removes camera bob and muzzle flashes, and lowers gunfire volume. Toggle it from the title screen or pause menu.
+
+The optional third-person view uses a perspective ground plane and 2D character artwork. Press V or tap the camera button to switch between TPP and the overhead view. Move with WASD, arrow keys, or drag on the left. Turn with Q/E or drag on the right in TPP. Automatic camera tracking only runs with reduced motion off. Watch the radar for enemies and medkits. Your rifle fires automatically. Dodge attacks and choose an upgrade after each boss wave. Press Escape to pause.
 
 Your best wave is saved in your browser when local storage is available.
 
