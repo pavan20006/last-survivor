@@ -14,3 +14,13 @@ The embedded Anton font is distributed under the [SIL Open Font License](OFL.txt
 - Watch for orange runners and larger, tougher infected. Regular waves advance automatically. Every fifth wave brings the Breaker. Step sideways when its red charge path appears.
 - Pick up green medical kits for 25 HP. Each new wave restores 10 HP.
 - Upgrade damage, fire rate, bullet count or piercing. Piercing lets each shot hit additional targets.
+
+## Supply drops and streaks
+
+Each wave offers two crates. Run up to one to claim its weapon for nine seconds. The other disappears. A new pickup replaces the active weapon.
+
+- Minigun fires rapid bursts.
+- Rockets damage nearby enemies on impact.
+- Tesla shots arc to as many as three additional targets.
+
+Starting on wave two, Spitters target your position. Leave the lime circle within 1.25 seconds to dodge the acid. Build a streak of eight kills with no more than 1.45 seconds between kills to slow enemy movement for 2.5 seconds.

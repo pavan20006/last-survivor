@@ -412,7 +412,12 @@
 <footer id="record"></footer>
 <div id="hud" hidden></div>
 <div id="tools">
-  <button id="camera" title="Switch camera (V)" onpointerup="if(event.pointerType==='touch')toggleView()" onclick="if(event.pointerType!=='touch')toggleView()">
+  <button
+    id="camera"
+    title="Switch camera (V)"
+    onpointerup="if(event.pointerType==='touch')toggleView()"
+    onclick="if(event.pointerType!=='touch')toggleView()"
+  >
     TPP ⇄
   </button>
   <button hidden id="pauseBtn" onclick="pauseGame()" aria-label="Pause">
@@ -734,7 +739,7 @@
     state = "guide";
     modal(
       "HOW TO PLAY",
-      "V or ⇄ switches views. Move with WASD, arrows or a left-side drag. In TPP, turn with Q/E or drag on the right. Release to resume tracking. Your rifle fires automatically. Red radar dots are threats, green dots are medkits. Space triggers Shockwave. Clear every fifth wave to choose an upgrade. Esc pauses.",
+      "V or ⇄ switches views. Move with WASD, arrows or a left-side drag. In TPP, turn with Q/E or drag on the right. Release to resume tracking. Your rifle fires automatically. Run to one weapon crate per wave. Dodge lime acid circles. Chain 8 kills to slow enemies. Space triggers Shockwave. Clear every fifth wave to choose an upgrade. Esc pauses.",
       [
         ["START GAME", begin],
         ["BACK", menu],
@@ -762,6 +767,13 @@
       sparks.push({ x: t.x, y: t.y, a: R() * 6.28, life: R() * 0.4 });
     if (t.hp <= 0) {
       kills++;
+      combo++;
+      comboTime = 1.45;
+      peak = Math.max(peak, combo);
+      if (combo % 8 === 0) {
+        focus = 2.5;
+        tone(520);
+      }
       for (let i = 0; i < 11; i++)
         stains.push({
           x: t.x + (R() - 0.5) * 17,
@@ -778,6 +790,243 @@
         });
     }
   }
+  const arsenal = [
+    { name: "MINIGUN", color: "#ffc15d", pace: 0.34 },
+    { name: "ROCKETS", color: "#ff845c", pace: 1.55 },
+    { name: "TESLA", color: "#68eaff", pace: 0.92 },
+  ];
+  let gun = null,
+    ammoTime = 0,
+    interval = 0,
+    acid = [],
+    effects = [],
+    combo = 0,
+    comboTime = 0,
+    peak = 0,
+    focus = 0;
+  function drops() {
+    const base = tpp ? yaw : 0;
+    let angles = [-0.38, 0.38],
+      used = [];
+    for (let i = 0; i < 2; i++) {
+      let bestSpot,
+        score = -Infinity;
+      for (let j = 0; j < 32; j++) {
+        let a = base + angles[i] + (j * Math.PI) / 16,
+          r = 82;
+        let spot = { x: p.x + Math.sin(a) * r, y: p.y - Math.cos(a) * r };
+        if (spot.x < 20 || spot.x > w - 20 || spot.y < 20 || spot.y > h - 20)
+          continue;
+        let value =
+          Math.cos(a - base - angles[i]) -
+          (used.some((o) => dist(o, spot) < 58) ? 4 : 0);
+        if (value > score) {
+          score = value;
+          bestSpot = spot;
+        }
+      }
+      if (bestSpot) {
+        bestSpot.pack = arsenal[(wave - 1 + i) % 3];
+        used.push(bestSpot);
+      }
+    }
+    loot.push(...used);
+  }
+  function updateLoot(dt) {
+    if ((ammoTime -= dt) <= 0) gun = null;
+    if ((comboTime -= dt) <= 0) combo = 0;
+    focus = Math.max(0, focus - dt);
+    let pick = loot.find((o) => o.pack && dist(o, p) < 19);
+    if (pick) {
+      gun = pick.pack;
+      ammoTime = 9;
+      delay = 0;
+      tone(1140);
+      loot = loot.filter((o) => !o.pack);
+    }
+    effects = effects.filter((o) => (o.ttl -= dt) > 0);
+    acid = acid.filter((a) => {
+      a.time -= dt;
+      if (a.time > 0) return true;
+      effects.push({ ...a, color: "#aaff34", ttl: 0.34 });
+      if (dist(a, p) < 30 && hit <= 0) {
+        hit = 0.8;
+        p.hp -= 15;
+        tone(70);
+      }
+      return false;
+    });
+  }
+  function weaponHit(t, s) {
+    hurt(t, s.gun === arsenal[1] ? damage * 2 : damage);
+    if (s.gun === arsenal[1]) {
+      effects.push({ x: t.x, y: t.y, color: "#ff8731", ttl: 0.34 });
+      tone(95);
+      for (let other of z)
+        if (other !== t && other.hp > 0 && dist(other, t) < 53)
+          hurt(other, damage * 2);
+    }
+    if (s.gun === arsenal[2]) {
+      let prev = t;
+      for (let i = 0; i < 3; i++) {
+        let other = z.find(
+          (o) => o.hp > 0 && !s.seen.has(o) && dist(prev, o) < 88,
+        );
+        if (!other) break;
+        effects.push({
+          x: prev.x,
+          y: prev.y,
+          end: { x: other.x, y: other.y },
+          color: "#72f9ff",
+          ttl: 0.18,
+        });
+        hurt(other, damage);
+        s.seen.add(other);
+        prev = other;
+      }
+    }
+  }
+  function crate(x, y, k, item) {
+    g.save();
+    g.translate(x, y);
+    g.scale(k, k);
+    light(0, -9, 20, item.color + "65");
+    let flare = g.createLinearGradient(0, 0, 0, -36);
+    flare.addColorStop(0, item.color + "a0");
+    flare.addColorStop(1, item.color + "00");
+    g.fillStyle = flare;
+    g.fillRect(-3, -36, 6, 36);
+    g.fillStyle = "#10191a";
+    g.fillRect(-8, -9, 16, 9);
+    g.fillStyle = "#515747";
+    g.fillRect(-7.7, -8.7, 15.4, 7.9);
+    g.fillStyle = "#252b27";
+    g.fillRect(-7.7, -6.7, 15.4, 5.6);
+    g.fillStyle = "#8a8f7b";
+    g.fillRect(-7.5, -8.7, 15, 0.4);
+    g.strokeStyle = item.color;
+    g.lineWidth = 0.4;
+    g.strokeRect(-8, -9, 16, 9);
+    for (let dx of [-6, 4]) {
+      g.fillStyle = "#111816";
+      g.fillRect(dx - 0.5, -9, 2.5, 9);
+      g.fillStyle = item.color;
+      g.fillRect(dx, -9, 1.5, 8.5);
+    }
+    g.fillStyle = "#b2af9b";
+    g.fillRect(-1.5, -7, 3, 2);
+    g.fillStyle = item.color;
+    g.fillRect(-0.9, -6.5, 1.8, 0.8);
+    for (let dx of [-2, 0, 2]) g.fillRect(dx - 0.5, -4, 1, 1.8);
+    g.restore();
+    g.save();
+    g.textAlign = "center";
+    g.font = "bold 8px monospace";
+    let width = g.measureText(item.name).width + 7;
+    x = Math.min(w - width / 2, Math.max(width / 2, x));
+    g.fillStyle = "#06090cee";
+    g.fillRect(x - width / 2, y - 13 * k - 10, width, 12);
+    g.fillStyle = item.color;
+    g.fillText(item.name, x, y - 13 * k - 1);
+    g.restore();
+  }
+  function hazardArt(project) {
+    const view = (o) => (project ? project(o) : { x: o.x, y: o.y, k: 1, d: 1 });
+    for (let a of acid) {
+      g.save();
+      g.fillStyle = "#bcff3c33";
+      g.strokeStyle = "#d3ff53";
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let n = 0; n <= 48; n++) {
+        let angle = (n * Math.PI) / 24;
+        let m = view({
+          x: a.x + 30 * Math.cos(angle),
+          y: a.y + 30 * Math.sin(angle),
+        });
+        if (m.d > 0) g.lineTo(m.x, m.y);
+      }
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+    for (let e of effects) {
+      let m = view(e);
+      if (m.d <= 0) continue;
+      g.save();
+      g.globalAlpha = Math.min(1, e.ttl * 6);
+      g.strokeStyle = e.color;
+      g.lineWidth = 1.6;
+      if (e.end) {
+        let b = view(e.end);
+        if (b.d > 0) {
+          g.beginPath();
+          g.moveTo(m.x, m.y - (project ? 13 * m.k : 0));
+          for (let i = 1; i <= 9; i++) {
+            let f = i / 9;
+            g.lineTo(
+              m.x + (b.x - m.x) * f,
+              m.y +
+                (b.y - m.y) * f -
+                (project ? 13 * (m.k + (b.k - m.k) * f) : 0) +
+                Math.sin(i * 17 + elapsed * 77) * 3,
+            );
+          }
+          g.stroke();
+        }
+      } else {
+        let r = Math.min(125, (0.36 - e.ttl) * 155 * m.k);
+        light(m.x, m.y, r, e.color + "bf");
+        g.beginPath();
+        g.ellipse(m.x, m.y, r, project ? r * 0.42 : r, 0, 0, 7);
+        g.stroke();
+      }
+      g.restore();
+    }
+  }
+  function combatInfo() {
+    if (tpp) {
+      const markers = loot.filter(
+        (o) => o.pack && Math.abs(relative(o)) > fov() * 0.88,
+      );
+      markers.forEach((o, i) => {
+        const right = relative(o) > 0;
+        g.save();
+        g.font = "bold 8px monospace";
+        g.textAlign = right ? "right" : "left";
+        const y = h * 0.54 + i * 17;
+        g.fillStyle = "#071014d9";
+        g.fillRect(right ? w - 63 : 0, y - 10, 63, 15);
+        g.fillStyle = o.pack.color;
+        g.fillText(
+          right ? o.pack.name + " >" : "< " + o.pack.name,
+          right ? w - 5 : 5,
+          y,
+        );
+        g.restore();
+      });
+    }
+    const warning = acid.some((o) => dist(o, p) < 30);
+    let text = warning
+      ? "ACID  /  MOVE!"
+      : focus > 0
+        ? "FOCUS  •  SLOW MOTION"
+        : combo >= 3
+          ? combo + " KILL STREAK"
+          : "";
+    if (text) {
+      g.save();
+      g.font = "bold 10px monospace";
+      g.textAlign = "center";
+      let width = g.measureText(text).width + 14;
+      g.fillStyle = "#071014dc";
+      g.fillRect((w - width) / 2, h * 0.32 - 10, width, 15);
+      g.fillStyle = warning ? "#cdff55" : "#ffdb94";
+      g.fillText(text, w / 2, h * 0.32 + 1);
+      g.restore();
+    }
+  }
+
   function begin() {
     if (![cast, street, skyline, survivor, infected].every(ready)) {
       modal("LOADING", "Preparing the battlefield…", [["BACK", menu]]);
@@ -797,6 +1046,8 @@
       return;
     }
     chain = 0;
+    gun = null;
+    ammoTime = focus = combo = comboTime = peak = 0;
     home.hidden = record.hidden = true;
     p = { x: w / 2, y: h / 2, hp: 100 };
     wave = kills = hit = 0;
@@ -812,6 +1063,9 @@
     stains = [];
     elapsed = cooldown = ring = 0;
     loot = [];
+    acid = [];
+    effects = [];
+    drops();
     boss = null;
 
     left = 10 + wave * 2;
@@ -936,7 +1190,9 @@
       ? "READY IN " + cooldown.toFixed(1) + "s"
       : "SHOCKWAVE <small>[SPACE]</small>";
     if (pulse.innerHTML !== label) pulse.innerHTML = label;
+    updateLoot(dt);
     loot = loot.filter((o) => {
+      if (o.pack) return true;
       if (dist(o, p) < 17 && p.hp < 100) {
         p.hp = Math.min(100, p.hp + 25);
         tone(900);
@@ -965,8 +1221,16 @@
         }
         let strong = wave >= 2 && R() < 0.13,
           fast = !strong && left % 4 === 0;
-        let hp = Math.ceil(wave / (fast ? 10 : bossInterval)) * (strong ? 3 : 1);
+        let hp =
+          Math.ceil(wave / (fast ? 10 : bossInterval)) * (strong ? 3 : 1);
+        let spitter = wave >= 2 && i === 1 && left % 6 === (9 + wave * 2) % 6;
+        if (spitter) {
+          strong = fast = false;
+          hp += 1;
+        }
         z.push({
+          spitter,
+          spit: 0.24,
           x,
           y,
           hp,
@@ -990,14 +1254,14 @@
       targets.unshift(...targets.splice(targets.indexOf(lock), 1));
     if (targets.length && delay <= 0) {
       shotTarget = targets[0];
-      delay = rate;
+      interval = delay = rate * (gun?.pace || 1);
       gunSound();
       for (let i = 0; i < count; i++) {
         let t = targets[i % targets.length],
           a =
             Math.atan2(t.y - p.y, t.x - p.x) +
             (i >= targets.length ? 0.12 * i : 0);
-        shots.push({ ...p, a, life: 2, through: chain, seen: new Set() });
+        shots.push({ ...p, gun, a, life: 2, through: chain, seen: new Set() });
       }
     }
     for (let s of shots) {
@@ -1012,32 +1276,39 @@
       if (t) {
         s.seen.add(t);
         if (!s.through--) s.life = 0;
-        hurt(t, damage);
+        weaponHit(t, s);
       }
     }
     shots = shots.filter((s) => s.life > 0);
     z = z.filter((t) => t.hp > 0);
     for (let t of z) {
       t.flash = Math.max(0, (t.flash || 0) - dt);
+      const enemyDt = dt * (focus > 0 ? 0.4 : 1);
+      if (t.spitter && (t.spit -= enemyDt) <= 0) {
+        acid.push({ x: p.x, y: p.y, time: 1.25 });
+        t.spit = 3.6;
+        tone(260);
+      }
       if (t.boss && t.wind > 0) {
-        t.wind -= dt;
+        t.wind -= enemyDt;
         if (t.wind <= 0) {
           t.rush = 0.56;
           tone(110);
         }
       } else if (t.boss && t.rush > 0) {
-        move(t, t.dx, t.dy, dt * 360);
-        t.rush -= dt;
+        move(t, t.dx, t.dy, enemyDt * 360);
+        t.rush -= enemyDt;
         t.x = Math.max(18, Math.min(w - 18, t.x));
         t.y = Math.max(18, Math.min(h - 18, t.y));
-      } else if (t.boss && (t.wait -= dt) <= 0) {
+      } else if (t.boss && (t.wait -= enemyDt) <= 0) {
         t.wait = 2;
         t.wind = 0.95;
         let d = dist(t, p) || 1;
         t.dx = (p.x - t.x) / d;
         t.dy = (p.y - t.y) / d;
         tone(480);
-      } else move(t, p.x - t.x, p.y - t.y, dt * t.s);
+      } else
+        move(t, p.x - t.x, p.y - t.y, enemyDt * t.s * (t.spitter ? 0.65 : 1));
       if (!t.boss)
         for (let u of z)
           if (t != u && dist(t, u) < 13) move(t, t.x - u.x, t.y - u.y, dt * 35);
@@ -1059,17 +1330,32 @@
       kills +
       " KILLS · " +
       (left + z.length) +
-      " LEFT";
+      " LEFT" +
+      (gun
+        ? '<br><strong style="color:' +
+          gun.color +
+          '">' +
+          gun.name +
+          " " +
+          Math.ceil(ammoTime) +
+          "s</strong>"
+        : loot.some((o) => o.pack)
+          ? "<br>GET A CRATE"
+          : "");
     if (hud.dataset.last !== display) {
       hud.innerHTML = display;
       hud.dataset.last = display;
     }
     if (p.hp <= 0) {
       state = "dead";
-      modal("YOU FELL", "Wave " + wave + " • " + kills + " kills", [
-        ["TRY AGAIN", begin],
-        ["MAIN MENU", menu],
-      ]);
+      modal(
+        "YOU FELL",
+        "Wave " + wave + " • " + kills + " kills • Best streak " + peak,
+        [
+          ["TRY AGAIN", begin],
+          ["MAIN MENU", menu],
+        ],
+      );
     } else if (!left && !z.length && wave % bossInterval !== 0) {
       next();
     } else if (!left && !z.length) {
@@ -1257,6 +1543,7 @@
         b = project({ x: boss.x + boss.dx * 205, y: boss.y + boss.dy * 205 });
       if (a.d > 0) line(a, b, "#ff442e90", 5);
     }
+    hazardArt(project);
     let objs = [...z, ...loot]
       .map(project)
       .filter((m) => m.d > 2)
@@ -1266,6 +1553,12 @@
       const type = o.boss ? 3 : o.strong ? 2 : o.fast ? 1 : 0;
       let height = (o.boss ? 42 : o.strong ? 30 : 24) * k;
       if (x < -height || x > w + height) continue;
+      if (o.pack) {
+        if (Math.abs(relative(o)) <= fov() * 0.88)
+          crate(x, y, Math.min(2.1, Math.max(0.8, k * 0.78)), o.pack);
+        continue;
+      }
+      if (o.spitter) light(x, y - height * 0.76, height * 0.36, "#9dff64a0");
       if (!o.max) {
         light(x, y - 3 * k, 12 * k, "#59ff7799");
         g.fillStyle = "#1c5f37";
@@ -1312,7 +1605,7 @@
     }
     const heroH = Math.min(h * 0.62, w * 0.87),
       heroW = (heroH * survivor.width) / survivor.height;
-    let recoil = Math.max(0, 1 - (rate - delay) / 0.1);
+    let recoil = Math.max(0, 1 - (interval - delay) / 0.1);
     let hx = w * 0.48 - heroW * 0.82,
       hy = h - heroH * 0.95 + bob * 1.8 - recoil * 1.4;
     g.drawImage(survivor, hx, hy, heroW, heroH);
@@ -1360,8 +1653,16 @@
       disk(
         cx + Math.sin(a) * rad,
         cy - Math.cos(a) * rad,
-        o.boss ? 2.6 : 1.45,
-        !o.max ? "#87ff90" : o.boss ? "#ffb237" : "#ff5947",
+        o.pack ? 2.3 : o.boss ? 2.6 : 1.45,
+        o.pack
+          ? o.pack.color
+          : o.spitter
+            ? "#d3ff53"
+            : !o.max
+              ? "#87ff90"
+              : o.boss
+                ? "#ffb237"
+                : "#ff5947",
       );
     }
     if (boss?.hp > 0) {
@@ -1395,6 +1696,7 @@
       thirdPerson(dt);
     } else {
       battlefield();
+      hazardArt();
       if (boss && boss.hp > 0) {
         let t = boss;
         if (t.wind > 0) {
@@ -1413,6 +1715,10 @@
         g.fillText("THE BREAKER", w / 2, h - 22);
       }
       for (let o of loot) {
+        if (o.pack) {
+          crate(o.x, o.y, 1, o.pack);
+          continue;
+        }
         light(o.x, o.y, 18, "#5bea8d68");
         f(o.x - 7, o.y - 6, 14, 12, "#13291d");
         f(o.x - 6, o.y - 5, 12, 10, "#397555");
@@ -1443,6 +1749,7 @@
         );
       }
       function actor(o, hero) {
+        if (o.spitter) light(o.x, o.y, 21, "#aaff35ee");
         const facing = hero
           ? aim
           : o.wind > 0 || o.rush > 0
@@ -1507,7 +1814,7 @@
           g.ellipse(0, 0, 7, 9, 0, 0, 7);
           g.fill();
         }
-        if (hero && delay > rate - 0.065) {
+        if (hero && delay > interval - 0.065) {
           light(1, -22, 30, "#ff8e2bc4");
           g.fillStyle = "#fff5c9";
           g.beginPath();
@@ -1550,10 +1857,14 @@
       sparks = sparks.filter((s) => s.life > 0);
     }
     weather(elapsed * 1000, false);
-    if (elapsed < 1.65) {
-      const label = (wave > 1 && (wave - 1) % bossInterval !== 0
-        ? "WAVE " + (wave - 1) + " CLEARED   /   " : "") +
-        (boss ? "BOSS WAVE " : "WAVE ") + wave;
+    combatInfo();
+    if (elapsed < 1.65 && !acid.some((o) => dist(o, p) < 30)) {
+      const label =
+        (wave > 1 && (wave - 1) % bossInterval !== 0
+          ? "WAVE " + (wave - 1) + " CLEARED   /   "
+          : "") +
+        (boss ? "BOSS WAVE " : "WAVE ") +
+        wave;
       g.save();
       g.globalAlpha = Math.min(1, (1.65 - elapsed) / 0.4);
       g.font = "bold 8px monospace";
