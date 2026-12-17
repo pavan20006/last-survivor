@@ -443,6 +443,56 @@
       letter-spacing: 0;
     }
   }
+
+  #fireBtn {
+    position: absolute;
+    right: clamp(96px, 20vw, 170px);
+    bottom: 5%;
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: #391e15c9;
+    border: 2px solid #ffab81;
+    padding: 0;
+    touch-action: none;
+    color: #fff2d5;
+    font: bold 13px Arial;
+    box-shadow: 0 0 0 5px #110a0859;
+  }
+  #fireBtn:active {
+    background: #973c20;
+  }
+  #hint {
+    position: absolute;
+    bottom: 5%;
+    left: 3%;
+    background: #05090ebd;
+    color: #f3e6ce;
+    letter-spacing: 0.06em;
+    font: bold 12px monospace;
+    padding: 10px;
+    pointer-events: none;
+  }
+  @media (any-pointer: coarse) {
+    #hint {
+      font-size: 10px;
+      max-width: 30%;
+      line-height: 1.5;
+    }
+    #pulse {
+      padding: 10px 6px;
+      font-size: 10px;
+    }
+    #fireBtn {
+      right: calc(4% + 104px);
+    }
+  }
+  @media (max-width: 560px) {
+    #hint {
+      font-size: 10px;
+      max-width: 31%;
+    }
+  }
 </style>
 <canvas id="c"></canvas>
 <div id="home">
@@ -470,6 +520,8 @@
   ><button id="sound" aria-label="Toggle sound" onclick="saveSound()"></button>
 </div>
 <button hidden id="pulse" onclick="blast()">SHOCKWAVE</button>
+<button id="fireBtn" hidden>FIRE</button>
+<div id="hint" hidden></div>
 <div hidden id="panel"></div>
 <script>
   const g = c.getContext("2d"),
@@ -716,17 +768,15 @@
     survivor = art("survivor"),
     infected = art("infected");
   let calm = true,
-    tpp = false,
+    tpp = true,
     yaw = 0,
     look = null,
-    manual = 0,
-    lock = null,
-    shotTarget = null;
+    slope = 0.055;
   try {
     calm =
       localStorage.motionSetting !== "full" ||
       matchMedia("(prefers-reduced-motion: reduce)").matches;
-    tpp = localStorage[calm ? "steadyView" : "lastView"] === "tpp";
+    tpp = localStorage.manualCamera !== "top";
     mute = localStorage.survivorMuted === "yes";
   } catch {}
   function syncComfort() {
@@ -737,10 +787,10 @@
   }
   function switchComfort() {
     calm = !calm;
-    if (calm) tpp = false;
+
     try {
       localStorage.motionSetting = calm ? "reduced" : "full";
-      localStorage[calm ? "steadyView" : "lastView"] = tpp ? "tpp" : "top";
+      localStorage.manualCamera = tpp ? "tpp" : "top";
     } catch {}
     syncComfort();
     if (state === "pause") pauseOptions();
@@ -760,12 +810,13 @@
   cameraLabel();
   function toggleView() {
     tpp = !tpp;
-    drag = look = lock = null;
-    manual = 0;
-    if (!calm && tpp && state === "play" && z.length) yaw = bearing(z[0]);
+    keys.f = 0;
+    releaseControls();
+    syncControls();
+
     cameraLabel();
     try {
-      localStorage[calm ? "steadyView" : "lastView"] = tpp ? "tpp" : "top";
+      localStorage.manualCamera = tpp ? "tpp" : "top";
     } catch {}
   }
   function bearing(o) {
@@ -778,29 +829,85 @@
   function fov() {
     return Math.atan((w * 0.48) / Math.min(h * 0.95, w * 1.02));
   }
+  let held = false,
+    queued = false,
+    fireTouch = null,
+    marker = 0,
+    triggerTime = 0,
+    locked = false;
+  const coarse = matchMedia("(any-pointer:coarse)");
+  function syncControls() {
+    let active = state === "play" && tpp;
+    fireBtn.hidden = !active || !coarse.matches;
+    hint.hidden = !active;
+    if (active)
+      hint.textContent = coarse.matches
+        ? "LEFT: MOVE · RIGHT: LOOK · DRAG FIRE TO AIM"
+        : document.pointerLockElement === c
+          ? "WASD MOVE · CLICK FIRE · P PAUSE"
+          : "WASD MOVE · CLICK TO AIM & FIRE · F FIRE";
+  }
+  function releaseControls() {
+    held = queued = false;
+    fireTouch = look = drag = null;
+    if (document.pointerLockElement === c) document.exitPointerLock();
+  }
+  function lookBy(dx, dy, touch) {
+    yaw += dx * (touch ? 3.5 / innerWidth : calm ? 0.0027 : 0.0038);
+    slope = Math.max(
+      -0.16,
+      Math.min(0.27, slope + dy * (touch ? 0.65 / innerHeight : 0.00085)),
+    );
+  }
   function track(dt) {
-    const turn = Number(!!keys.e) - Number(!!keys.q);
-    if (calm) {
-      yaw += turn * dt * 1.45;
-      lock = z.find((o) => Math.abs(relative(o)) < fov());
-      return;
-    }
-    if (turn || look) {
-      yaw += turn * dt * 2.6;
-      manual = 1.45;
-    }
-    manual -= dt;
-    if (!z.includes(lock) || !lock || dist(p, lock) > dist(p, z[0]) * 1.6)
-      lock = z[0];
-    if (manual > 0) lock = z.find((o) => Math.abs(relative(o)) < fov());
-    else if (lock) {
-      const a = relative(lock);
-      yaw +=
-        Math.sign(a) *
-        Math.min(Math.abs(a) * (1 - Math.exp(-dt * 8)), dt * 3.35);
+    yaw += (Number(!!keys.e) - Number(!!keys.q)) * dt * (calm ? 1.65 : 2.4);
+    slope = Math.max(
+      -0.16,
+      Math.min(0.27, slope + (Number(!!keys.k) - Number(!!keys.i)) * dt * 0.36),
+    );
+    marker = Math.max(0, marker - dt);
+    triggerTime = Math.max(0, triggerTime - dt);
+  }
+  function fireRay(angle) {
+    const shot = { gun, seen: new Set() };
+    let remaining = chain + 1;
+    for (let o of z) {
+      if (o.hp <= 0) continue;
+      const dx = o.x - p.x,
+        dy = o.y - p.y,
+        depth = dx * Math.sin(angle) - dy * Math.cos(angle);
+      const side = dx * Math.cos(angle) + dy * Math.sin(angle);
+      const size = o.boss ? 42 : o.strong ? 30 : 24;
+      const elevation = 22 - (depth + 16) * slope;
+      if (
+        depth <= 0 ||
+        Math.abs(side) > size * (o.boss ? 0.27 : 0.19) ||
+        elevation < 0 ||
+        elevation > size
+      )
+        continue;
+      shot.seen.add(o);
+      weaponHit(o, shot);
+      marker = 0.16;
+      if (--remaining === 0) break;
     }
   }
+  document.addEventListener("pointerlockchange", () => {
+    locked = document.pointerLockElement === c;
+    if (!locked) {
+      held = queued = false;
+      look = null;
+    }
+    syncControls();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (locked && tpp && state === "play")
+      lookBy(e.movementX, e.movementY, false);
+  });
+
   function menu() {
+    releaseControls();
+    fireBtn.hidden = hint.hidden = true;
     pulse.hidden = true;
     state = "home";
     panel.hidden = hud.hidden = pauseBtn.hidden = true;
@@ -810,6 +917,8 @@
   }
   menu();
   function modal(title, body, buttons) {
+    releaseControls();
+    fireBtn.hidden = hint.hidden = true;
     pulse.hidden = true;
     keys = {};
     look = drag = null;
@@ -827,7 +936,7 @@
     state = "guide";
     modal(
       "HOW TO PLAY",
-      "V or ⇄ switches views. Move with WASD, arrows or a left-side drag. In TPP, turn with Q/E or drag on the right. Reduced motion keeps TPP turns manual. Watch the radar for enemies behind you. Your rifle fires automatically. Run to one weapon crate per wave. Dodge lime acid circles. Chain 8 kills to slow enemies. Space triggers Shockwave. Clear every fifth wave to choose an upgrade. Esc pauses.",
+      "WASD or left drag to walk. Click the field for mouse look. Hold left click or F to fire. Q/E turn, I/K aim up and down. On touch, swipe right-side to look or drag FIRE to aim and shoot. Space blasts nearby enemies. Esc releases the mouse. P pauses. V switches to overhead auto-fire.",
       [
         ["START GAME", begin],
         ["BACK", menu],
@@ -1148,8 +1257,11 @@
   const bossInterval = 5;
   function next() {
     wave++;
-    if (wave === 1) yaw = manual = 0;
-    lock = shotTarget = null;
+    if (wave === 1) {
+      yaw = marker = triggerTime = 0;
+      slope = 0.055;
+    }
+
     stains = [];
     elapsed = cooldown = ring = 0;
     loot = [];
@@ -1190,6 +1302,7 @@
     pulse.disabled = cooldown > 0;
     pulse.hidden = false;
     state = "play";
+    syncControls();
     panel.hidden = true;
     hud.hidden = pauseBtn.hidden = false;
   }
@@ -1216,38 +1329,79 @@
       (state === "play" || state === "home")
     )
       toggleView();
+    if (e.code === "KeyF" && !e.repeat && state === "play" && tpp)
+      queued = true;
     if (e.code == "Space" && state == "play") {
       e.preventDefault();
       if (!e.repeat) blast();
       return;
     }
     keys[e.key.toLowerCase()] = 1;
+    if (e.code === "KeyP" && !e.repeat)
+      state === "pause" ? resume() : pauseGame();
     if (e.key == "Escape") state == "pause" ? resume() : pauseGame();
   };
   onkeyup = (e) => (keys[e.key.toLowerCase()] = 0);
+  c.oncontextmenu = (e) => e.preventDefault();
   c.onpointerdown = (e) => {
-    if (state == "play") {
-      c.setPointerCapture(e.pointerId);
-      if (tpp && e.clientX > innerWidth * 0.5)
-        look = { id: e.pointerId, x: e.clientX };
-      else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, a: 0, b: 0 };
+    if (state !== "play") return;
+    if (tpp && e.pointerType === "mouse") {
+      if (e.button === 0) {
+        held = true;
+        queued = true;
+      }
+      if (!locked) {
+        look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        if (c.requestPointerLock) {
+          try {
+            c.requestPointerLock()?.catch(() => {});
+          } catch {}
+        }
+      }
+      return;
     }
+    c.setPointerCapture(e.pointerId);
+    if (tpp && e.clientX > innerWidth * 0.5)
+      look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    else drag = { id: e.pointerId, x: e.clientX, y: e.clientY, a: 0, b: 0 };
   };
-  c.onpointermove = (e) => {
-    if (look?.id === e.pointerId) {
-      yaw += ((e.clientX - look.x) * (calm ? 1.8 : 4)) / innerWidth;
-      look.x = e.clientX;
-      manual = 1.45;
+  fireBtn.onpointerdown = (e) => {
+    if (state !== "play" || !tpp) return;
+    fireBtn.setPointerCapture(e.pointerId);
+    fireTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    queued = true;
+  };
+  window.addEventListener("pointermove", (e) => {
+    if (state !== "play" || locked) return;
+    const controller =
+      fireTouch?.id === e.pointerId
+        ? fireTouch
+        : look?.id === e.pointerId
+          ? look
+          : null;
+    if (controller) {
+      lookBy(
+        e.clientX - controller.x,
+        e.clientY - controller.y,
+        e.pointerType !== "mouse",
+      );
+      controller.x = e.clientX;
+      controller.y = e.clientY;
     }
     if (drag?.id === e.pointerId) {
       drag.a = e.clientX - drag.x;
       drag.b = e.clientY - drag.y;
     }
-  };
-  c.onpointerup = c.onpointercancel = (e) => {
+  });
+  function lift(e) {
+    if (e.pointerType === "mouse") held = false;
     if (look?.id === e.pointerId) look = null;
     if (drag?.id === e.pointerId) drag = null;
-  };
+    if (fireTouch?.id === e.pointerId) fireTouch = null;
+  }
+  window.addEventListener("pointerup", lift);
+  window.addEventListener("pointercancel", lift);
+  window.addEventListener("mouseup", () => (held = false));
 
   function move(o, x, y, s) {
     let d = D(x, y) || 1;
@@ -1268,7 +1422,7 @@
       p,
       dx * Math.cos(angle) - dy * Math.sin(angle),
       dx * Math.sin(angle) + dy * Math.cos(angle),
-      dt * 89,
+      dt * (tpp ? 65 : 89),
     );
 
     for (let k of ["x", "y"])
@@ -1337,17 +1491,22 @@
         });
         left--;
       }
-      timer = Math.max(0.43, 1.14 - wave * 0.03);
+      timer = Math.max(0.43, 1.14 - wave * 0.03) * (tpp ? 1.55 : 1);
     }
     z.sort((a, b) => dist(a, p) - dist(b, p));
     if (tpp) track(dt);
-    const targets = tpp
-      ? z.filter((o) => Math.abs(relative(o)) < fov() || dist(o, p) < 18)
-      : z;
-    if (tpp && targets.includes(lock))
-      targets.unshift(...targets.splice(targets.indexOf(lock), 1));
-    if (targets.length && delay <= 0) {
-      shotTarget = targets[0];
+    const targets = z;
+    if (tpp && delay <= 0 && (held || queued || keys.f || fireTouch)) {
+      queued = false;
+      triggerTime = 0.09;
+      interval = delay = rate * (gun?.pace || 1);
+      gunSound();
+      for (let i = 0; i < count; i++)
+        fireRay(
+          yaw + (i === 0 ? 0 : Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 0.075),
+        );
+    }
+    if (!tpp && targets.length && delay <= 0) {
       interval = delay = rate * (gun?.pace || 1);
       gunSound();
       for (let i = 0; i < count; i++) {
@@ -1377,7 +1536,7 @@
     z = z.filter((t) => t.hp > 0);
     for (let t of z) {
       t.flash = Math.max(0, (t.flash || 0) - dt);
-      const enemyDt = dt * (focus > 0 ? 0.4 : 1);
+      const enemyDt = dt * (focus > 0 ? 0.4 : 1) * (tpp ? 0.72 : 1);
       if (t.spitter && (t.spit -= enemyDt) <= 0) {
         acid.push({ x: p.x, y: p.y, time: 1.25 });
         t.spit = 3.6;
@@ -1565,7 +1724,7 @@
       : walking
         ? Math.sin(step) * 0.8
         : Math.sin(elapsed * 2) * 0.3;
-    const horizon = h * 0.42 + bob;
+    const horizon = h * 0.48 - focal * slope;
     function project(o) {
       let dx = o.x - p.x,
         dy = o.y - p.y,
@@ -1574,7 +1733,7 @@
         k = focal / Math.max(1, d);
       return { x: w / 2 + l * k, y: horizon + 22 * k, k, d, l, o };
     }
-    const tile = Math.max(horizon * 2.3, (Math.PI * focal) / 1.7);
+    const tile = Math.max(h * 1.5, (Math.PI * focal) / 1.7);
     let off = w / 2 - tile / 2 - (yaw / Math.PI) * tile,
       first = Math.floor(-off / tile);
     for (let i = first; off + i * tile < w; i++) {
@@ -1584,7 +1743,7 @@
         g.translate(tile, 0);
         g.scale(-1, 1);
       }
-      g.drawImage(skyline, 0, 0, tile + 0.2, horizon * 1.17);
+      g.drawImage(skyline, 0, horizon - h * 0.65, tile + 0.2, h * 0.65 * 1.17);
       g.restore();
     }
     perspectiveGround(horizon, focal, cs, sn);
@@ -1708,30 +1867,43 @@
       hy = h - heroH * 0.95 + bob * 1.8 - recoil * 1.4;
     g.drawImage(survivor, hx, hy, heroW, heroH);
     let muzzle = { x: hx + heroW * 0.886, y: hy + heroH * 0.46 };
-    if (shotTarget && recoil > 0) {
-      let mark = project(shotTarget);
-      if (mark.d > 0)
-        line(
-          muzzle,
-          { x: mark.x, y: mark.y - mark.k * (shotTarget.boss ? 31 : 16) },
-          "rgba(255,207,133," + recoil * 0.8 + ")",
-          0.48,
-        );
-      light(muzzle.x, muzzle.y, heroH * 0.28 * recoil, "#ff8b2abd");
-      disk(muzzle.x, muzzle.y, heroH * 0.035 * recoil, "#fff3cd");
+    if (triggerTime > 0 && !calm) {
+      line(muzzle, { x: w / 2, y: h * 0.48 }, "#ffca7380", 0.48);
+      light(muzzle.x, muzzle.y, heroH * 0.16 * recoil, "#ff8b2a65");
     }
-    if (calm) disk(w / 2, h * 0.48, 1.15, "#fffdebd0");
-    else if (lock && z.includes(lock)) {
-      let m = project(lock);
-      if (m.d > 0 && Math.abs(relative(lock)) < fov()) {
-        let x = m.x,
-          y = m.y - m.k * (lock.boss ? 31 : 16);
-        for (let i of [-1, 1]) {
-          line({ x: x + 3 * i, y }, { x: x + 7 * i, y }, "#fffdeb", 0.85);
-          line({ x, y: y + 3 * i }, { x, y: y + 7 * i }, "#fffdeb", 0.85);
-        }
+    const x = w / 2,
+      y = h * 0.48;
+    for (let sign of [-1, 1]) {
+      for (let [width, color] of [
+        [2, "#070909bf"],
+        [0.9, marker > 0 ? "#ff9860" : "#f3efe3"],
+      ]) {
+        line({ x: x + sign * 3, y }, { x: x + sign * 8, y }, color, width);
+        line({ x, y: y + sign * 3 }, { x, y: y + sign * 8 }, color, width);
       }
     }
+    disk(x, y, 0.7, "#fff");
+    g.save();
+    const heading = ((Math.round((yaw * 180) / Math.PI) % 360) + 360) % 360;
+    g.fillStyle = "#090d10bb";
+    let compassY = w < 390 ? Math.max(51, h * 0.105) : h * 0.07;
+    g.fillRect(w / 2 - 26, compassY - 9, 52, 14);
+    g.fillStyle = "#f5ecd9";
+    g.font = "bold 8px monospace";
+    g.textAlign = "center";
+    g.fillText(
+      ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][
+        Math.round(heading / 45) % 8
+      ] +
+        " " +
+        heading +
+        "°",
+      w / 2,
+      compassY + 1,
+    );
+    g.restore();
+    hint.hidden = elapsed > 5 || wave > 1;
+
     sparks = sparks.filter((s) => (s.life -= dt) > 0);
     const r = Math.min(w * 0.106, h * 0.104),
       cx = w - r - 10,
