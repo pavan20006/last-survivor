@@ -1,8 +1,8 @@
 # Last Survivor
 
-Survive endless zombie waves on a rain-soaked city street. [Play Last Survivor](https://pavan20006.github.io/last-survivor/). To play offline, download the repository, extract it and open index.html with the three WebP files in the same folder. No installation or build step is required.
+Survive endless zombie waves on a rain-soaked city street. [Play Last Survivor](https://pavan20006.github.io/last-survivor/). To play offline, download the repository, extract it and open index.html with all six WebP files in the same folder. No installation or build step is required.
 
-Move with WASD, arrow keys, or a drag on a touchscreen. Your rifle automatically targets the nearest zombie. Dodge attacks and choose an upgrade after each wave. Press Escape to pause.
+The default third-person view uses a perspective ground plane and 2D character artwork. Press V or tap the camera button to switch between TPP and the overhead view. Move with WASD, arrow keys, or drag on the left. Turn with Q/E or drag on the right in TPP. The camera resumes automatic tracking after a short pause. Watch the radar for enemies and medkits. Your rifle fires automatically. Dodge attacks and choose an upgrade after each wave. Press Escape to pause.
 
 Your best wave is saved in your browser when local storage is available.
 
