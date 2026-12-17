@@ -848,30 +848,53 @@
       magazine.innerHTML = label;
     }
   }
+  const WORLD = 4096;
+  let camX = 0,
+    camY = 0;
+  function spawnNear(angle, radius) {
+    let dx = Math.sin(angle) * radius,
+      dy = -Math.cos(angle) * radius;
+    if (p.x + dx < 18 || p.x + dx > WORLD - 18) dx = -dx;
+    if (p.y + dy < 18 || p.y + dy > WORLD - 18) dy = -dy;
+    return {
+      x: Math.max(18, Math.min(WORLD - 18, p.x + dx)),
+      y: Math.max(18, Math.min(WORLD - 18, p.y + dy)),
+    };
+  }
+  function follow() {
+    // Keep the camera still until the player leaves the central area.
+    const x = w * (calm ? 0.19 : 0.11),
+      y = h * (calm ? 0.19 : 0.11);
+    camX = Math.max(
+      0,
+      Math.min(WORLD - w, p.x - w / 2 + x, Math.max(camX, p.x - w / 2 - x)),
+    );
+    camY = Math.max(
+      0,
+      Math.min(WORLD - h, p.y - h / 2 + y, Math.max(camY, p.y - h / 2 - y)),
+    );
+  }
   function battlefield(dt) {
-    if (ready(street)) {
-      if (w < h) {
+    const tw = 576,
+      th = 324;
+    for (let i = Math.floor(camX / tw); i * tw < camX + w; i++) {
+      for (let j = Math.floor(camY / th); j * th < camY + h; j++) {
         g.save();
-        g.translate(w, 0);
-        g.rotate(Math.PI / 2);
-        g.drawImage(street, 0, 0, h, w);
+        g.translate((i + (i % 2)) * tw, (j + (j % 2)) * th);
+        g.scale(i % 2 ? -1 : 1, j % 2 ? -1 : 1);
+        g.drawImage(street, 0, 0, tw + 0.5, th + 0.5);
         g.restore();
-      } else g.drawImage(street, 0, 0, w, h);
-    } else {
-      g.fillStyle = "#282c2f";
-      g.fillRect(0, 0, w, h);
+      }
     }
     g.fillStyle = "#060c143d";
-    g.fillRect(0, 0, w, h);
-    let flare = calm
-      ? 32
-      : 32 + Math.sin(elapsed * 19) * 3 + Math.sin(elapsed * 7) * 5;
-    light(
-      w < h ? w * 0.95 : w * 0.84,
-      w < h ? h * 0.84 : h * 0.04,
-      flare,
-      "#ff650048",
-    );
+    g.fillRect(camX, camY, w, h);
+    g.save();
+    g.strokeStyle = "#e5944f";
+    g.lineWidth = 2;
+    g.setLineDash([10, 5]);
+    g.strokeRect(10, 10, WORLD - 20, WORLD - 20);
+    g.restore();
+
     for (let mark of stains) {
       g.fillStyle =
         "rgba(75,6,2," + Math.max(0, 0.78 - (elapsed - mark.time) * 0.06) + ")";
@@ -919,15 +942,6 @@
     c.height = Math.round(innerHeight * density);
     g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
     g.imageSmoothingEnabled = true;
-
-    if (p) {
-      p.x = w / 2;
-      p.y = h / 2;
-      for (let o of [...z, ...loot]) {
-        o.x = Math.min(w - 6, o.x);
-        o.y = Math.min(h - 6, o.y);
-      }
-    }
   }
   resize();
   onresize = resize;
@@ -1158,8 +1172,8 @@
       if (stains.length > 400) stains.splice(0, 11);
       if (kills % 9 == 0)
         loot.push({
-          x: Math.max(15, Math.min(w - 15, t.x)),
-          y: Math.max(15, Math.min(h - 15, t.y)),
+          x: Math.max(15, Math.min(WORLD - 15, t.x)),
+          y: Math.max(15, Math.min(WORLD - 15, t.y)),
         });
     }
   }
@@ -1188,7 +1202,12 @@
         let a = base + angles[i] + (j * Math.PI) / 16,
           r = 82;
         let spot = { x: p.x + Math.sin(a) * r, y: p.y - Math.cos(a) * r };
-        if (spot.x < 20 || spot.x > w - 20 || spot.y < 20 || spot.y > h - 20)
+        if (
+          spot.x < 20 ||
+          spot.x > WORLD - 20 ||
+          spot.y < 20 ||
+          spot.y > WORLD - 20
+        )
           continue;
         let value =
           Math.cos(a - base - angles[i]) -
@@ -1296,7 +1315,7 @@
     g.textAlign = "center";
     g.font = "bold 8px monospace";
     let width = g.measureText(item.name).width + 7;
-    x = Math.min(w - width / 2, Math.max(width / 2, x));
+    if (tpp) x = Math.min(w - width / 2, Math.max(width / 2, x));
     g.fillStyle = "#06090cee";
     g.fillRect(x - width / 2, y - 13 * k - 10, width, 12);
     g.fillStyle = item.color;
@@ -1428,7 +1447,9 @@
     gun = null;
     ammoTime = focus = combo = comboTime = peak = 0;
     comfort.hidden = home.hidden = record.hidden = true;
-    p = { x: w / 2, y: h / 2, hp: 100 };
+    p = { x: WORLD / 2, y: WORLD / 2, hp: 100 };
+    camX = p.x - w / 2;
+    camY = p.y - h / 2;
     wave = kills = hit = 0;
     damage = count = 1;
     rate = 0.27;
@@ -1458,8 +1479,7 @@
     if (wave % bossInterval === 0) {
       let hp = 10 + wave * 2;
       boss = {
-        x: w / 2,
-        y: Math.max(28, h / 2 - 160),
+        ...spawnNear(tpp ? yaw : 0, 150),
         hp,
         max: hp,
         boss: true,
@@ -1468,10 +1488,7 @@
         wind: 0,
         rush: 0,
       };
-      if (dist(p, boss) < 105) {
-        boss.x = p.x < w / 2 ? w - 20 : 20;
-        boss.y = p.y < h / 2 ? h - 20 : 20;
-      }
+
       z.push(boss);
     }
     p.hp = Math.min(100, p.hp + 10);
@@ -1608,8 +1625,7 @@
       dt * (tpp ? 65 : 89) * pace,
     );
 
-    for (let k of ["x", "y"])
-      p[k] = Math.max(10, Math.min((k == "x" ? w : h) - 10, p[k]));
+    for (let k of ["x", "y"]) p[k] = Math.max(10, Math.min(WORLD - 10, p[k]));
     let travel = D(p.x - oldX, p.y - oldY);
     step += travel * 0.25;
     walking = travel > 0.01;
@@ -1647,19 +1663,15 @@
     if (left && timer <= 0) {
       let size = Math.min(left, 3 + Math.floor(wave / 5));
       for (let i = 0; i < size; i++) {
-        let x, y;
-        do {
-          let vertical = R() < 0.5,
-            edge = R() < 0.5;
-          x = vertical ? w * R() : edge ? -8 : w + 8;
-          y = vertical ? (edge ? -8 : h + 8) : h * R();
-        } while (D(p.x - x, p.y - y) < 105);
-        if (tpp && i < 3) {
-          const angle = yaw + (i - 1) * fov() * 0.7 + (R() - 0.5) * 0.14;
-          const range = 110 + R() * 75;
-          x = p.x + Math.sin(angle) * range;
-          y = p.y - Math.cos(angle) * range;
-        }
+        const spawnAngle =
+          tpp && i < 3
+            ? yaw + (i - 1) * fov() * 0.7 + (R() - 0.5) * 0.14
+            : R() * Math.PI * 2;
+        const { x, y } = spawnNear(
+          spawnAngle,
+          tpp ? 125 + R() * 90 : 155 + R() * 65,
+        );
+
         let strong = wave >= 2 && R() < 0.13,
           fast = !strong && left % 4 === 0;
         let hp =
@@ -1745,8 +1757,12 @@
     z = z.filter((t) => t.hp > 0);
     for (let t of z) {
       t.flash = Math.max(0, (t.flash || 0) - dt);
+      // Let distant pursuers catch up smoothly without teleporting.
+      const gap = dist(t, p);
+      if (gap > 260)
+        move(t, p.x - t.x, p.y - t.y, dt * Math.min(165, (gap - 260) * 1.7));
       const enemyDt = dt * (focus > 0 ? 0.4 : 1) * (tpp ? 0.72 : 1);
-      if (t.spitter && (t.spit -= enemyDt) <= 0) {
+      if (t.spitter && dist(t, p) < 220 && (t.spit -= enemyDt) <= 0) {
         acid.push({ x: p.x, y: p.y, time: 1.25 });
         t.spit = 3.6;
         tone(260);
@@ -1760,8 +1776,8 @@
       } else if (t.boss && t.rush > 0) {
         move(t, t.dx, t.dy, enemyDt * 360);
         t.rush -= enemyDt;
-        t.x = Math.max(18, Math.min(w - 18, t.x));
-        t.y = Math.max(18, Math.min(h - 18, t.y));
+        t.x = Math.max(18, Math.min(WORLD - 18, t.x));
+        t.y = Math.max(18, Math.min(WORLD - 18, t.y));
       } else if (t.boss && (t.wait -= enemyDt) <= 0) {
         t.wait = 2;
         t.wind = 0.95;
@@ -1973,11 +1989,12 @@
 
     // Mark the arena perimeter on the asphalt and indicate movement limits.
     for (let side = 0; side < 4; side++) {
-      const len = side % 2 ? h : w;
+      const len = WORLD;
+      if ([p.y, WORLD - p.x, WORLD - p.y, p.x][side] > 400) continue;
       const point = (t) =>
         project({
-          x: side % 2 ? (side === 1 ? w - 10 : 10) : t,
-          y: side % 2 ? t : side === 0 ? 10 : h - 10,
+          x: side % 2 ? (side === 1 ? WORLD - 10 : 10) : t,
+          y: side % 2 ? t : side === 0 ? 10 : WORLD - 10,
         });
       for (let u = 10; u < len - 10; u += 15) {
         let a = point(u),
@@ -1986,7 +2003,7 @@
           line(a, b, "#d693538c", Math.min(5, a.k * 0.65));
       }
     }
-    if (Math.min(p.x, w - p.x, p.y, h - p.y) < 11) {
+    if (Math.min(p.x, WORLD - p.x, p.y, WORLD - p.y) < 11) {
       g.font = "bold 9px monospace";
       g.fillStyle = "#ffd194";
       g.textAlign = "center";
@@ -2215,12 +2232,17 @@
   }
 
   function draw(dt) {
-    hud.style.opacity = !tpp && p.y < h * 0.28 && p.x < w * 0.4 ? ".32" : "1";
-    pulse.style.opacity = !tpp && p.y > h * 0.75 && p.x > w * 0.6 ? ".4" : "1";
+    follow();
+    hud.style.opacity =
+      !tpp && p.y - camY < h * 0.28 && p.x - camX < w * 0.4 ? ".32" : "1";
+    pulse.style.opacity =
+      !tpp && p.y - camY > h * 0.75 && p.x - camX > w * 0.6 ? ".4" : "1";
     let f = (...a) => box(g, ...a);
     if (tpp) {
       thirdPerson(dt);
     } else {
+      g.save();
+      g.translate(-camX, -camY);
       battlefield(dt);
       hazardArt();
       if (boss && boss.hp > 0) {
@@ -2233,12 +2255,15 @@
           f(0, -1, 212, 2, "#ff513b");
           g.restore();
         }
+        g.save();
+        g.translate(camX, camY);
         f(w / 2 - 67, h - 19, 134, 8, "#15101a");
         f(w / 2 - 65, h - 17, (130 * t.hp) / t.max, 4, "#ff453f");
         g.font = "bold 9px monospace";
         g.textAlign = "center";
         g.fillStyle = "#ffbc90";
         g.fillText("THE BREAKER", w / 2, h - 22);
+        g.restore();
       }
       for (let o of loot) {
         if (o.pack) {
@@ -2259,8 +2284,8 @@
         g.stroke();
       }
       if (drag) {
-        let x = (drag.x * w) / innerWidth,
-          y = (drag.y * h) / innerHeight,
+        let x = camX + (drag.x * w) / innerWidth,
+          y = camY + (drag.y * h) / innerHeight,
           d = Math.max(40, D(drag.a, drag.b));
         g.strokeStyle = "#ffffff77";
         g.beginPath();
@@ -2384,6 +2409,29 @@
         g.fillRect(s.x, s.y, 0.85, 0.85);
       }
       sparks = sparks.filter((s) => s.life > 0);
+      g.restore();
+      for (const o of [...z, ...loot]) {
+        let dx = o.x - camX - w / 2,
+          dy = o.y - camY - h / 2;
+        const ratio = Math.max(
+          Math.abs(dx) / (w / 2 - 9),
+          Math.abs(dy) / (h / 2 - 9),
+        );
+        if (ratio <= 1) continue;
+        g.save();
+        g.translate(w / 2 + dx / ratio, h / 2 + dy / ratio);
+        g.rotate(Math.atan2(dy, dx));
+        g.fillStyle =
+          o.pack?.color ||
+          (!o.max ? "#8fe591" : o.boss ? "#ffb34c" : "#e9715e");
+        g.beginPath();
+        g.moveTo(4, 0);
+        g.lineTo(-3, 3);
+        g.lineTo(-3, -3);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
     }
     if (!calm) weather(elapsed * 1000, false);
     combatInfo();

@@ -35,3 +35,5 @@ Starting on wave two, Spitters target your position. Leave the lime circle withi
 Hold Shift while moving to sprint, or tap Sprint on a touchscreen to toggle running. Sprinting increases speed up to 1.72×. You can shoot while moving. Stop or walk for tighter shots.
 
 In third-person mode the rifle holds 30 rounds. Press R or tap the ammo display to reload early. Empty magazines reload automatically in 1.45 seconds. Temporary crate weapons use their own timer. Headshots double direct damage. Continuous fire climbs slightly, and short bursts let the weapon settle. Reduced Motion keeps the camera steady.
+
+The arena spans 4,096 × 4,096 game units on all devices. The overhead camera follows you after you leave the center area. Edge arrows point to off-screen enemies and supplies.
